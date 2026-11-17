@@ -54,6 +54,7 @@ const App = () => {
     const entries = Object.entries(store.files || {});
     if (entries.length === 0) { setLegacyWorkspace(null); return true; }
 
+    if (!window.electronAPI?.workspace?.materialize) { setLegacyWorkspace(null); return false; }
     const placed = await window.electronAPI.workspace.materialize(Object.fromEntries(entries));
     if (!placed) return false; // cancelled — keep the prompt up
 

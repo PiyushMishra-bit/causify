@@ -46,11 +46,19 @@ const read = () => {
 
 let origin = read();
 
+const envBackendUrl = typeof import.meta !== 'undefined' && (import.meta.env?.VITE_BACKEND_URL || import.meta.env?.VITE_API_URL);
+
 /**
  * Absolute origin of the backend, e.g. "http://127.0.0.1:8080".
- * Empty string in the browser build so URLs stay relative.
+ * Empty string in the browser build when using local dev proxy,
+ * or the configured remote origin/env URL when deployed (e.g. on Vercel).
  */
-export const getOrigin = () => (isElectronProd ? origin : '');
+export const getOrigin = () => {
+  if (isElectronProd) return origin;
+  if (origin && origin !== DEFAULT_ORIGIN) return origin;
+  if (envBackendUrl) return envBackendUrl.replace(/\/+$/, '');
+  return '';
+};
 
 /** Base URL for REST calls. */
 export const getApiBase = () => `${getOrigin()}/api`;
