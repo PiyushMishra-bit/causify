@@ -1,0 +1,57 @@
+# Dependencies
+node_modules/
+**/node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+**/dist/
+build/
+**/build/
+release/
+**/release/
+target/
+**/target/
+
+# Packaged backend jars
+frontend/resources/backend/*.jar
+!frontend/resources/backend/.gitkeep
+
+# Downloaded binaries & runtimes (fetched via npm scripts)
+frontend/resources/jre/
+frontend/resources/bin/win/
+frontend/resources/bin/mac/
+frontend/resources/bin/linux/
+!frontend/resources/bin/LICENSE-cloudflared.txt
+
+# Database & Runtime Data
+data/
+**/data/
+*.mv.db
+*.trace.db
+
+# Logs
+logs/
+**/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment & OS files
+.env
+.env.local
+.env.*.local
+.DS_Store
+Thumbs.db
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
