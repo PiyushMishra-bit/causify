@@ -3124,8 +3124,43 @@ const useEditorStore = create(persist((set, get) => ({
         set({ terminalActiveTab: 'output' });
       }
     } catch (err) {
+      const isJs = language === 'javascript' || language === 'js';
+      const isBackendMissing = err.response?.status === 405 || err.response?.status === 404 || err.code === 'ERR_NETWORK' || err.request?.status === 0;
+
+      // When deployed without a backend (e.g. on Vercel), execute JavaScript safely in the browser sandbox
+      if (isJs && isBackendMissing) {
+        try {
+          const logs = [];
+          const customConsole = {
+            log: (...args) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
+            error: (...args) => logs.push('[ERROR] ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
+            warn: (...args) => logs.push('[WARN] ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
+            info: (...args) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '))
+          };
+          const fn = new Function('console', code);
+          fn(customConsole);
+          const localOutput = logs.join('\n') || 'Program completed with no output.';
+          const parsedGraph = parseExecutionGraph(code, language);
+          get().handleExecutionResult({ output: localOutput, error: '', causalityGraph: parsedGraph });
+          set({ isRunning: false });
+          return;
+        } catch (execErr) {
+          const parsedGraph = parseExecutionGraph(code, language);
+          get().handleExecutionResult({ output: '', error: execErr.message, causalityGraph: parsedGraph });
+          set({ isRunning: false });
+          return;
+        }
+      }
+
+      let errorMsg = err.response?.data?.message || err.message || 'Execution failed';
+      if (err.response?.status === 405 || (isBackendMissing && !isJs)) {
+        errorMsg = 'Backend Not Connected: Vercel only hosts the frontend web UI. Running code in ' + (language || 'this language') + ' requires the Spring Boot backend server. Connect a backend by setting VITE_BACKEND_URL in Vercel project settings or run the backend locally.';
+      } else if (err.request?.status === 0 || err.code === 'ERR_NETWORK') {
+        errorMsg = 'Backend server unreachable. Make sure the backend is running and accessible.';
+      }
+
       set({
-        error: err.request?.status === 0 ? "Backend server unavailable." : (err.response?.data?.message || err.message || 'Execution failed'),
+        error: errorMsg,
         isRunning: false
       });
     }
