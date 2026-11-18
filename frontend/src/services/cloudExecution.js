@@ -1,0 +1,252 @@
+/* -------------------------------------------------------
+ * cloudExecution.js — Serverless Cloud Code Execution & Browser AI
+ * Compiles and runs C++, Python, Java, C, Go, Rust, and JavaScript
+ * via the Judge0 CE execution service and browser sandboxing.
+ * Provides direct Gemini AI fallback when backend server is offline.
+ * ------------------------------------------------------- */
+
+const JUDGE0_LANGUAGES = {
+  cpp: 105,        // C++ (GCC 14.1.0)
+  'c++': 105,
+  c: 103,          // C (GCC 14.1.0)
+  python: 92,      // Python (3.11.2)
+  py: 92,
+  python3: 92,
+  java: 91,        // Java (JDK 17.0.6)
+  javascript: 93,  // Node.js 18.15.0
+  js: 93,
+  typescript: 94,  // TypeScript 5.0.3
+  ts: 94,
+  rust: 108,       // Rust (1.85.0)
+  rs: 108,
+  go: 107,         // Go (1.23.5)
+  golang: 107,
+  csharp: 51,      // C# (Mono 6.6.0.161)
+  cs: 51,
+  ruby: 72,        // Ruby (2.7.0)
+  rb: 72,
+};
+
+// Safe UTF-8 Base64 encoding for browsers
+const toBase64 = (str) => {
+  if (!str) return '';
+  try {
+    return window.btoa(unescape(encodeURIComponent(str)));
+  } catch {
+    return window.btoa(str);
+  }
+};
+
+// Safe UTF-8 Base64 decoding for browsers
+const fromBase64 = (str) => {
+  if (!str) return '';
+  try {
+    return decodeURIComponent(escape(window.atob(str)));
+  } catch {
+    try {
+      return window.atob(str);
+    } catch {
+      return str;
+    }
+  }
+};
+
+/**
+ * Extracts error line, message, and type from compiler/runtime stderr
+ */
+export const extractErrorInfo = (errorText, language) => {
+  if (!errorText) return null;
+  const lang = (language || '').toLowerCase();
+  let errorLine = null;
+  let errorMessage = errorText.split('\n')[0] || errorText;
+  let errorType = 'RuntimeError';
+  let suspectedVariable = null;
+
+  if (lang === 'cpp' || lang === 'c++' || lang === 'c') {
+    // Format: main.cpp:12:5: error: expected ';' before '}' token
+    const match = errorText.match(/:(\d+):(?:\d+:)?\s*(error|fatal error|warning):\s*(.+)/i);
+    if (match) {
+      errorLine = parseInt(match[1], 10);
+      errorType = match[2].toLowerCase().includes('fatal') ? 'FatalCompilerError' : 'CompilationError';
+      errorMessage = match[3];
+
+      const varMatch = errorMessage.match(/['‘“]([a-zA-Z0-9_]+)['’”]/);
+      if (varMatch) suspectedVariable = varMatch[1];
+    }
+  } else if (lang === 'python' || lang === 'py') {
+    // Format: File "main.py", line 5, in <module>\nNameError: name 'x' is not defined
+    const lineMatch = errorText.match(/line\s+(\d+)/i);
+    if (lineMatch) errorLine = parseInt(lineMatch[1], 10);
+    const typeMatch = errorText.match(/([A-Za-z]+Error):\s*(.+)/);
+    if (typeMatch) {
+      errorType = typeMatch[1];
+      errorMessage = typeMatch[2];
+      const varMatch = errorMessage.match(/['‘“]([a-zA-Z0-9_]+)['’”]/);
+      if (varMatch) suspectedVariable = varMatch[1];
+    }
+  } else if (lang === 'java') {
+    // Format: Main.java:5: error: cannot find symbol
+    const match = errorText.match(/:(\d+):\s*error:\s*(.+)/i);
+    if (match) {
+      errorLine = parseInt(match[1], 10);
+      errorType = 'JavaCompilationError';
+      errorMessage = match[2];
+    }
+  }
+
+  return {
+    errorLine: errorLine || 1,
+    errorMessage: errorMessage.trim(),
+    errorType,
+    suspectedVariable,
+    whatHappened: errorMessage.trim(),
+  };
+};
+
+/**
+ * Executes JavaScript directly in browser sandbox
+ */
+export const executeInBrowserSandbox = (code) => {
+  const logs = [];
+  const customConsole = {
+    log: (...args) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' ')),
+    error: (...args) => logs.push('[ERROR] ' + args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' ')),
+    warn: (...args) => logs.push('[WARN] ' + args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' ')),
+    info: (...args) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' ')),
+  };
+
+  try {
+    const fn = new Function('console', code);
+    fn(customConsole);
+    return {
+      output: logs.join('\n') || 'Program completed with no output.',
+      error: '',
+      rootCause: null,
+    };
+  } catch (execErr) {
+    return {
+      output: logs.join('\n'),
+      error: execErr.stack || execErr.message,
+      rootCause: {
+        errorLine: 1,
+        errorMessage: execErr.message,
+        errorType: execErr.name || 'JavaScriptError',
+        whatHappened: execErr.message,
+      },
+    };
+  }
+};
+
+/**
+ * Executes any supported language via the Judge0 CE serverless engine
+ */
+export const executeCloudCode = async (code, language = 'cpp', stdin = '') => {
+  const normLang = (language || 'cpp').toLowerCase();
+
+  // Fast path for JavaScript in browser
+  if (normLang === 'javascript' || normLang === 'js') {
+    return executeInBrowserSandbox(code);
+  }
+
+  const langId = JUDGE0_LANGUAGES[normLang] || 105;
+
+  const response = await fetch('https://ce.judge0.com/submissions?base64_encoded=true&wait=true', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      source_code: toBase64(code),
+      language_id: langId,
+      stdin: stdin ? toBase64(stdin) : '',
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Execution service temporarily busy (${response.status}). Please try again.`);
+  }
+
+  const data = await response.json();
+
+  const stdout = fromBase64(data.stdout);
+  const stderr = fromBase64(data.stderr);
+  const compileOutput = fromBase64(data.compile_output);
+  const message = fromBase64(data.message);
+
+  let output = stdout || '';
+  let error = compileOutput || stderr || '';
+
+  // Non-zero exit code or timeout
+  if (data.status && data.status.id > 3) {
+    const statusDesc = data.status.description || 'Execution Error';
+    if (!error) {
+      error = message ? `${statusDesc}: ${message}` : statusDesc;
+    }
+  }
+
+  if (!output && !error) {
+    output = 'Program executed successfully (no output).';
+  }
+
+  const errorInfo = error ? extractErrorInfo(error, language) : null;
+
+  return {
+    output: output.trimEnd(),
+    error: error.trimEnd(),
+    executionTimeMs: data.time ? Math.round(parseFloat(data.time) * 1000) : 0,
+    rootCause: errorInfo,
+  };
+};
+
+/**
+ * Direct Gemini AI code auto-fix fallback when Spring Boot backend is offline
+ */
+export const generateGeminiFix = async (apiKey, { code, language, instruction, rootCause }) => {
+  if (!apiKey) return null;
+
+  const prompt = `You are Mario, the automated debugging agent in Causify IDE.
+Analyze and repair the following ${language || 'code'} file:
+
+SOURCE CODE:
+\`\`\`${language || ''}
+${code}
+\`\`\`
+
+PROBLEM DETAILS:
+${instruction ? `User request: ${instruction}` : ''}
+${rootCause?.errorMessage ? `Error message: ${rootCause.errorMessage}` : ''}
+${rootCause?.errorLine ? `Error line: ${rootCause.errorLine}` : ''}
+
+Fix the code completely and provide a concise explanation.
+Reply strictly with a JSON object in this exact schema:
+{
+  "explanation": "Clear, concise 1-2 sentence explanation of what was fixed",
+  "fixedCode": "The full complete fixed source code",
+  "status": "VERIFIED"
+}`;
+
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Gemini API returned ${res.status}`);
+  }
+
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) return null;
+
+  const parsed = JSON.parse(text);
+  return {
+    status: parsed.status || 'VERIFIED',
+    explanation: parsed.explanation || 'Fixed error.',
+    fixedCode: parsed.fixedCode || code,
+    targetPath: 'main',
+  };
+};

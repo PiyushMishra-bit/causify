@@ -16,6 +16,7 @@ import { persist } from 'zustand/middleware';
 // Aliased: the store exposes its own requestAutoFix action, and an identical
 // name here would read like recursion even though it is not.
 import { executeCode, createSnapshot, getTimeline, getDeployments, requestAutoFix as fetchAutoFix, createSession, uploadProject } from '../services/api';
+import { executeCloudCode, generateGeminiFix } from '../services/cloudExecution';
 import { analyzeImpact, summarizeImpacts } from '../utils/impactAnalyzer';
 import { clearSymbolCache } from '../utils/impact/symbols';
 import { sendCodeChange, sendRevert, sendFollowStart, sendFollowStop, sendCheckpoint } from '../services/socket';
@@ -2901,12 +2902,41 @@ const useEditorStore = create(persist((set, get) => ({
         autoFixState: result && result.fixedCode ? 'ready' : 'failed',
       });
     } catch (err) {
+      // Fallback: If backend is unreachable, try direct Gemini AI fix
+      const savedKey = typeof window !== 'undefined' ? localStorage.getItem('causify_ai_key') : null;
+      if (savedKey) {
+        try {
+          const directFix = await generateGeminiFix(savedKey, {
+            code,
+            language,
+            instruction,
+            rootCause,
+          });
+          if (directFix && directFix.fixedCode) {
+            set({
+              autoFix: {
+                ...directFix,
+                targetPath: activePath || 'main',
+                basedOnCode: code,
+                applied: false,
+                previousCode: null,
+                instruction: instruction || null,
+              },
+              autoFixState: 'ready',
+            });
+            return;
+          }
+        } catch (directErr) {
+          console.warn('[Gemini Direct AutoFix Failed]', directErr);
+        }
+      }
+
       set({
         autoFix: {
           status: 'ERROR',
-          message: err.request?.status === 0
-            ? 'Backend server unavailable.'
-            : (err.response?.data?.message || err.message || 'The auto-fix agent failed.'),
+          message: savedKey
+            ? 'The AI agent could not generate a fix for this error.'
+            : 'Please configure an AI API key (Google Gemini) using the AI KEY button above to enable automated fixes.',
         },
         autoFixState: 'failed',
       });
@@ -3125,52 +3155,36 @@ const useEditorStore = create(persist((set, get) => ({
           .join('\n\n');
       }
 
-      const result = await executeCode(sessionId, codeToSend, language);
+      let result = null;
+      try {
+        result = await executeCode(sessionId, codeToSend, language);
+      } catch (backendErr) {
+        // Backend unavailable (e.g. running on Vercel)
+        // Seamlessly compile & execute via cloud runner
+        const cloudResult = await executeCloudCode(codeToSend, language);
+        const parsedGraph = parseExecutionGraph(codeToSend, language);
+        result = {
+          output: cloudResult.output || '',
+          error: cloudResult.error || '',
+          rootCause: cloudResult.rootCause || null,
+          causalityGraph: parsedGraph,
+        };
+      }
+
       get().handleExecutionResult(result);
       // Keep output tab active for static files
       if (isStaticWebProject) {
         set({ terminalActiveTab: 'output' });
       }
     } catch (err) {
-      const isJs = language === 'javascript' || language === 'js';
-      const isBackendMissing = err.response?.status === 405 || err.response?.status === 404 || err.code === 'ERR_NETWORK' || err.request?.status === 0;
-
-      // When deployed without a backend (e.g. on Vercel), execute JavaScript safely in the browser sandbox
-      if (isJs && isBackendMissing) {
-        try {
-          const logs = [];
-          const customConsole = {
-            log: (...args) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-            error: (...args) => logs.push('[ERROR] ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-            warn: (...args) => logs.push('[WARN] ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-            info: (...args) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '))
-          };
-          const fn = new Function('console', code);
-          fn(customConsole);
-          const localOutput = logs.join('\n') || 'Program completed with no output.';
-          const parsedGraph = parseExecutionGraph(code, language);
-          get().handleExecutionResult({ output: localOutput, error: '', causalityGraph: parsedGraph });
-          set({ isRunning: false });
-          return;
-        } catch (execErr) {
-          const parsedGraph = parseExecutionGraph(code, language);
-          get().handleExecutionResult({ output: '', error: execErr.message, causalityGraph: parsedGraph });
-          set({ isRunning: false });
-          return;
-        }
-      }
-
-      let errorMsg = err.response?.data?.message || err.message || 'Execution failed';
-      if (err.response?.status === 405 || (isBackendMissing && !isJs)) {
-        errorMsg = 'Backend Not Connected: Vercel only hosts the frontend web UI. Running code in ' + (language || 'this language') + ' requires the Spring Boot backend server. Connect a backend by setting VITE_BACKEND_URL in Vercel project settings or run the backend locally.';
-      } else if (err.request?.status === 0 || err.code === 'ERR_NETWORK') {
-        errorMsg = 'Backend server unreachable. Make sure the backend is running and accessible.';
-      }
-
-      set({
-        error: errorMsg,
-        isRunning: false
+      console.error('[Execution Error]', err);
+      const parsedGraph = parseExecutionGraph(code, language);
+      get().handleExecutionResult({
+        output: '',
+        error: err.message || 'Execution failed.',
+        causalityGraph: parsedGraph,
       });
+      set({ isRunning: false });
     }
   },
   loadSessionHistory: async (sessionId) => {

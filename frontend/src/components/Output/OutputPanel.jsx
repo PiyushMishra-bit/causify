@@ -8,7 +8,6 @@ import HtmlPreview from '../Preview/HtmlPreview';
 import DevServerPanel from '../Terminal/DevServerPanel';
 import AiKeySetupCard, { AiProviderChip } from './AiKeySetupCard';
 import ToolchainMissing from './ToolchainMissing';
-import BackendConnectCard from './BackendConnectCard';
 import { PixelSprite } from '../common/pixelArt';
 import { AGENT_PAL, AGENT_IDLE } from '../Mario/sprites';
 
@@ -595,10 +594,6 @@ const OutputPanel = () => {
         {error && error.split('\n').filter(l => l.trim()).map((line, idx) => (
           <LogLine key={`err-${idx}`} type="stderr" message={line} timestamp={timestamp} />
         ))}
-
-        {error && error.includes('Backend Not Connected') && (
-          <BackendConnectCard />
-        )}
 
         {rootCause && (
           <div style={{ padding: '0 12px', marginTop: '16px' }}>
