@@ -2913,9 +2913,20 @@ const useEditorStore = create(persist((set, get) => ({
             rootCause,
           });
           if (directFix && directFix.fixedCode) {
+            const oldCode = code || '';
+            const edits = (Array.isArray(directFix.edits) && directFix.edits.length > 0)
+              ? directFix.edits
+              : [{
+                  startLine: 1,
+                  endLine: Math.max(1, oldCode.split('\n').length),
+                  oldText: oldCode,
+                  newText: directFix.fixedCode,
+                }];
+
             set({
               autoFix: {
                 ...directFix,
+                edits,
                 targetPath: activePath || 'main',
                 basedOnCode: code,
                 applied: false,
@@ -2934,8 +2945,9 @@ const useEditorStore = create(persist((set, get) => ({
       set({
         autoFix: {
           status: 'ERROR',
+          instruction: instruction || null,
           message: savedKey
-            ? 'The AI agent could not generate a fix for this error.'
+            ? 'The AI agent could not generate code for this request. Please verify your Gemini API key.'
             : 'Please configure an AI API key (Google Gemini) using the AI KEY button above to enable automated fixes.',
         },
         autoFixState: 'failed',

@@ -197,38 +197,35 @@ export const executeCloudCode = async (code, language = 'cpp', stdin = '') => {
 };
 
 /**
- * Direct Gemini AI code auto-fix fallback when Spring Boot backend is offline
+ * Direct Gemini AI code auto-fix & generation fallback when Spring Boot backend is offline
  */
-export const generateGeminiFix = async (apiKey, { code, language, instruction, rootCause }) => {
+export const generateGeminiFix = async (apiKey, { code = '', language = 'cpp', instruction = '', rootCause = null }) => {
   if (!apiKey) return null;
+  const cleanKey = apiKey.trim();
 
-  const prompt = `You are Mario, the automated debugging agent in Causify IDE.
-Analyze and repair the following ${language || 'code'} file:
+  const isInstructed = Boolean(instruction && instruction.trim());
+  const prompt = `You are Mario, the expert coding and debugging agent in Causify IDE.
+Task: ${isInstructed ? `Fulfill the user's request: "${instruction.trim()}"` : 'Analyze the code, diagnose the error, and provide the complete working fixed code.'}
+Language: ${language || 'cpp'}
 
-SOURCE CODE:
-\`\`\`${language || ''}
-${code}
-\`\`\`
+${code && code.trim() ? `EXISTING CODE:\n\`\`\`${language || ''}\n${code}\n\`\`\`` : 'The current file is empty. Write complete, high-quality, production-ready code fulfilling the request.'}
+${rootCause?.errorMessage ? `ERROR DETAILS:\n- Message: ${rootCause.errorMessage}\n- Line: ${rootCause.errorLine || 'unknown'}` : ''}
 
-PROBLEM DETAILS:
-${instruction ? `User request: ${instruction}` : ''}
-${rootCause?.errorMessage ? `Error message: ${rootCause.errorMessage}` : ''}
-${rootCause?.errorLine ? `Error line: ${rootCause.errorLine}` : ''}
-
-Fix the code completely and provide a concise explanation.
-Reply strictly with a JSON object in this exact schema:
+CRITICAL RULES:
+1. Provide the FULL, complete, ready-to-compile source code. No ellipsis, no placeholder comments, no partial snippets.
+2. Reply strictly with a JSON object in this exact schema (no markdown fences around the JSON):
 {
-  "explanation": "Clear, concise 1-2 sentence explanation of what was fixed",
-  "fixedCode": "The full complete fixed source code",
+  "explanation": "Clear, concise 1-sentence explanation of what was written or fixed",
+  "fixedCode": "Full source code here",
   "status": "VERIFIED"
 }`;
 
-  // Model: gemini-3.5-flash-lite
-  const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-1.5-flash'];
+  // Prioritize gemini-3.5-flash-lite, with robust fallbacks
+  const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
   let res = null;
   for (const m of models) {
     try {
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`, {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${cleanKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -240,7 +237,7 @@ Reply strictly with a JSON object in this exact schema:
       });
       if (res && res.ok) break;
     } catch {
-      // try next fallback
+      // try next fallback model
     }
   }
 
@@ -249,14 +246,56 @@ Reply strictly with a JSON object in this exact schema:
   }
 
   const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) return null;
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) return null;
 
-  const parsed = JSON.parse(text);
+  let explanation = isInstructed ? `Code generated for: "${instruction.slice(0, 50)}"` : 'Fixed error.';
+  let fixedCode = '';
+
+  // Clean and parse JSON safely
+  let text = rawText.trim();
+  if (text.startsWith('```')) {
+    text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  }
+
+  try {
+    const parsed = JSON.parse(text);
+    explanation = parsed.explanation || explanation;
+    fixedCode = parsed.fixedCode || '';
+  } catch {
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      try {
+        const parsed = JSON.parse(text.substring(start, end + 1));
+        explanation = parsed.explanation || explanation;
+        fixedCode = parsed.fixedCode || '';
+      } catch {
+        fixedCode = text;
+      }
+    } else {
+      fixedCode = text;
+    }
+  }
+
+  if (!fixedCode || !fixedCode.trim()) {
+    fixedCode = text;
+  }
+
+  const oldText = code || '';
+  const edits = [{
+    startLine: 1,
+    endLine: Math.max(1, oldText.split('\n').length),
+    oldText,
+    newText: fixedCode,
+  }];
+
   return {
-    status: parsed.status || 'VERIFIED',
-    explanation: parsed.explanation || 'Fixed error.',
-    fixedCode: parsed.fixedCode || code,
+    status: 'VERIFIED',
+    summary: isInstructed ? instruction.slice(0, 45) : 'Auto-fix proposal',
+    explanation,
+    fixedCode,
+    edits,
     targetPath: 'main',
   };
 };

@@ -396,7 +396,16 @@ const AutoFixPanel = () => {
   }
 
   /* ── A proposal came back ── */
-  const hasPatch = Boolean(autoFix.fixedCode) && Array.isArray(autoFix.edits) && autoFix.edits.length > 0;
+  const effectiveEdits = (Array.isArray(autoFix.edits) && autoFix.edits.length > 0)
+    ? autoFix.edits
+    : (autoFix.fixedCode ? [{
+        startLine: 1,
+        endLine: Math.max(1, (autoFix.basedOnCode || code || '').split('\n').length),
+        oldText: autoFix.basedOnCode || code || '',
+        newText: autoFix.fixedCode,
+      }] : []);
+
+  const hasPatch = Boolean(autoFix.fixedCode) && effectiveEdits.length > 0;
   const needsKey = autoFix.status === 'NO_AI_KEY';
 
   /* Did the user ask for this, or did we offer it?
@@ -536,11 +545,11 @@ const AutoFixPanel = () => {
           )}
 
           <SectionHead
-            label="The patch"
-            meta={`${autoFix.edits.length} ${autoFix.edits.length === 1 ? 'edit' : 'edits'}`}
+            label={instructed ? "Generated code" : "The patch"}
+            meta={`${effectiveEdits.length} ${effectiveEdits.length === 1 ? (instructed ? 'snippet' : 'edit') : 'edits'}`}
           />
           <div className="afx-diffs">
-            {autoFix.edits.map((edit, i) => <EditDiff key={i} edit={edit} />)}
+            {effectiveEdits.map((edit, i) => <EditDiff key={i} edit={edit} />)}
           </div>
 
           {/* Evidence the patched code ran — the claim this all rests on */}
@@ -578,7 +587,7 @@ const AutoFixPanel = () => {
           {hasPatch ? (
             <>
               <button className="afx-btn afx-btn-primary" onClick={handleApply}>
-                Apply {autoFix.edits.length > 1 ? `${autoFix.edits.length} edits` : 'fix'}
+                {instructed ? 'Apply code' : `Apply ${effectiveEdits.length > 1 ? `${effectiveEdits.length} edits` : 'fix'}`}
               </button>
               <button className="afx-btn afx-btn-ghost" onClick={clearAutoFix}>Reject</button>
             </>
