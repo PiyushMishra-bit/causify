@@ -9,6 +9,7 @@ import VoiceRoom from './components/Session/VoiceRoom';
 import NotificationSystem from './components/Session/NotificationSystem';
 import ScreenCapture from './components/Capture/ScreenCapture';
 import CodeShotModal from './components/CodeShot/CodeShotModal';
+import AiSettingsModal from './components/Modals/AiSettingsModal';
 import { parseCodeShotLink } from './utils/codeShotDeepLink';
 import useEditorStore from './store/useEditorStore';
 import { connectWebSocket, disconnectWebSocket } from './services/socket';
@@ -481,7 +482,41 @@ const App = () => {
         </div>
 
         {/* Right: collaboration + session status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', height: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', height: '100%' }}>
+          <button
+            onClick={() => useEditorStore.getState().openAiModal()}
+            title="Configure AI Provider & API Key (Gemini, Groq, OpenAI)"
+            style={{
+              height: '26px',
+              padding: '0 10px',
+              background: 'rgba(0, 162, 255, 0.08)',
+              border: '1px solid rgba(0, 162, 255, 0.3)',
+              borderRadius: '4px',
+              color: '#00A2FF',
+              fontFamily: 'var(--font-header, sans-serif)',
+              fontWeight: 700,
+              fontSize: '0.62rem',
+              letterSpacing: '0.05em',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = '#00A2FF';
+              e.currentTarget.style.color = '#0A0A0A';
+              e.currentTarget.style.boxShadow = '0 0 10px rgba(0, 162, 255, 0.4)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = 'rgba(0, 162, 255, 0.08)';
+              e.currentTarget.style.color = '#00A2FF';
+              e.currentTarget.style.boxShadow = 'none';
+            }}
+          >
+            <span>✨</span>
+            <span>AI KEY</span>
+          </button>
           {sessionId && <VoiceRoom />}
           {sessionId && <UserPresence />}
         </div>
@@ -493,6 +528,7 @@ const App = () => {
 
       <NotificationSystem />
       <CodeShotModal />
+      <AiSettingsModal />
 
       {/* One-time prompt to move a pre-local-mode workspace onto disk. */}
       {legacyWorkspace && (

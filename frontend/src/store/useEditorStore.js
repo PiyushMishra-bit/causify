@@ -686,6 +686,9 @@ const useEditorStore = create(persist((set, get) => ({
   codeShotModal: null,         // null = closed, or { code, language, filePath, startLine, endLine, branch, timestamp }
   editorSelection: null,       // null = no selection, or { code, startLine, endLine }
 
+  // ---- AI Provider Modal State ----
+  isAiModalOpen: false,
+
   // ---- Actions: Session ----
   setSession: (sessionId, sessionName) => set({ sessionId, sessionName }),
 
@@ -1929,6 +1932,11 @@ const useEditorStore = create(persist((set, get) => ({
   openCodeShotModal: (data) => set({ codeShotModal: data }),
   closeCodeShotModal: () => set({ codeShotModal: null }),
   setEditorSelection: (sel) => set({ editorSelection: sel }),
+
+  // ---- Actions: AI Provider Modal ----
+  openAiModal: () => set({ isAiModalOpen: true }),
+  closeAiModal: () => set({ isAiModalOpen: false }),
+  toggleAiModal: () => set((s) => ({ isAiModalOpen: !s.isAiModalOpen })),
 
   // ---- Actions: File Save ----
 

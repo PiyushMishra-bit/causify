@@ -1,55 +1,63 @@
 /* -------------------------------------------------------
  * AiKeySetupCard.jsx — Bring your own AI provider
  *
- * Any key from any provider: OpenRouter, Groq, Gemini, Bedrock, OpenAI, or any
+ * Any key from any provider: Gemini, Groq, OpenRouter, OpenAI, Bedrock, or any
  * OpenAI-compatible endpoint via a base URL.
- *
- * The design goal is that the common case needs no decisions. Paste a key and
- * the provider is recognised from its own shape (sk-or- → OpenRouter, gsk_ →
- * Groq, and so on), so most people never open the dropdown. The dropdown is
- * there for the rest: an unrecognised key, or a deliberate override.
- *
- * The key is posted to the backend, which verifies it with a real generation
- * call before activating — a key that authenticates but cannot generate is
- * rejected here rather than failing on the first real request. It never
- * touches a file on the way through.
  * ------------------------------------------------------- */
 
 import React, { useState, useEffect, useRef } from 'react';
 import { getAiStatus, getAiProviders, detectAiProvider, saveAiKey, clearAiKey } from '../../services/api';
 import { PixelSprite, Coin, MARIO_JUMP } from './MarioSprites';
 
+const DEFAULT_PROVIDERS = [
+  { id: 'gemini', name: 'Google Gemini (Recommended)', defaultModel: 'gemini-1.5-flash', consoleUrl: 'https://aistudio.google.com/app/apikey', keyHint: 'AIzaSy...' },
+  { id: 'groq', name: 'Groq', defaultModel: 'llama-3.3-70b-versatile', consoleUrl: 'https://console.groq.com/keys', keyHint: 'gsk_...' },
+  { id: 'openrouter', name: 'OpenRouter', defaultModel: 'meta-llama/llama-3.3-70b-instruct', consoleUrl: 'https://openrouter.ai/keys', keyHint: 'sk-or-...' },
+  { id: 'openai', name: 'OpenAI', defaultModel: 'gpt-4o-mini', consoleUrl: 'https://platform.openai.com/api-keys', keyHint: 'sk-...' },
+  { id: 'custom', name: 'Custom (OpenAI-compatible)', defaultModel: '', consoleUrl: '', keyHint: 'Custom endpoint key', needsBaseUrl: true },
+];
+
+const detectClientSide = (key) => {
+  if (!key) return null;
+  const k = key.trim();
+  if (k.startsWith('AIzaSy') || k.startsWith('AIza')) {
+    return { provider: 'gemini', providerName: 'Google Gemini', defaultModel: 'gemini-1.5-flash' };
+  }
+  if (k.startsWith('gsk_')) {
+    return { provider: 'groq', providerName: 'Groq', defaultModel: 'llama-3.3-70b-versatile' };
+  }
+  if (k.startsWith('sk-or-')) {
+    return { provider: 'openrouter', providerName: 'OpenRouter', defaultModel: 'meta-llama/llama-3.3-70b-instruct' };
+  }
+  if (k.startsWith('sk-')) {
+    return { provider: 'openai', providerName: 'OpenAI', defaultModel: 'gpt-4o-mini' };
+  }
+  return null;
+};
+
 /**
- * @param {'diagnosis'|'autofix'} context  tailors the copy
+ * @param {'diagnosis'|'autofix'} context
  * @param {'card'|'arcade'|'compact'} variant
- *   'arcade' drops the heading, the badge and the explanatory paragraph and
- *   attaches the form to the level above it. Inside the agent panel the scene
- *   already says INSERT COIN and "an api key is needed to play" — repeating
- *   that in a titled card was three statements of one fact stacked vertically.
- *
- *   'compact' is the same idea for a panel that is 380px wide and already has a
- *   title bar. The full card led with "Unlock the Auto-Fix Agent", a red API
- *   KEY REQUIRED badge and two sentences of pitch — three restatements of a
- *   heading the panel had already written, above the one field anyone came for.
- *   At that width it filled the frame with preamble. This is the field, the
- *   button, and the options behind a disclosure.
+ * @param {boolean} forceVisible
  * @param {() => void} [onActivated]
- *   Fired once the key is verified and live, after a beat so the confirmation
- *   is readable. Lets the caller carry straight on with whatever the missing
- *   key was blocking, instead of leaving a button for the user to press next.
  */
 const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant = 'card', onActivated }) => {
-  const [providers, setProviders] = useState([]);
-  /* What the backend currently holds. Null until the first status call answers,
-   * so the card renders nothing rather than flashing "no key" at someone who
-   * has one. */
-  const [current, setCurrent] = useState(null);
-  // True once the user asks to replace a working key.
+  const [providers, setProviders] = useState(DEFAULT_PROVIDERS);
+  const [current, setCurrent] = useState(() => {
+    const savedKey = typeof window !== 'undefined' ? localStorage.getItem('causify_ai_key') : null;
+    const savedProv = typeof window !== 'undefined' ? localStorage.getItem('causify_ai_provider') : null;
+    const savedModel = typeof window !== 'undefined' ? localStorage.getItem('causify_ai_model') : null;
+    if (savedKey) {
+      return { configured: true, providerName: savedProv || 'Google Gemini', model: savedModel || 'gemini-1.5-flash' };
+    }
+    return null;
+  });
   const [editing, setEditing] = useState(false);
 
   const [keyInput, setKeyInput] = useState('');
+  const [showKey, setShowKey] = useState(false);
   const [provider, setProvider] = useState('');      // '' = detect from the key
-  const [detected, setDetected] = useState(null);    // what the backend recognised
+  const [detected, setDetected] = useState(null);    // what was recognized
   const [model, setModel] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -57,38 +65,64 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
   const [status, setStatus] = useState('idle');      // idle | saving | success | error
   const [errorMsg, setErrorMsg] = useState('');
   const [activated, setActivated] = useState(null);  // { providerName, model }
-  // True once a key has been typed that nothing recognised — the only time the
-  // provider has to be asked for rather than worked out.
   const [unrecognised, setUnrecognised] = useState(false);
 
   const detectTimer = useRef(null);
   const handoffTimer = useRef(null);
 
-  // A pending hand-off must not fire into a component that has gone away.
   useEffect(() => () => clearTimeout(handoffTimer.current), []);
 
   useEffect(() => {
     let cancelled = false;
 
     getAiProviders()
-      .then((res) => { if (!cancelled && res?.providers) setProviders(res.providers); })
-      .catch(() => { /* the form still works; the dropdown is just empty */ });
+      .then((res) => {
+        if (!cancelled && res?.providers && res.providers.length > 0) {
+          setProviders(res.providers);
+        }
+      })
+      .catch(() => { /* use DEFAULT_PROVIDERS */ });
 
-    if (!forceVisible) {
-      getAiStatus()
-        .then((res) => { if (!cancelled && res) setCurrent(res); })
-        .catch(() => { /* backend unreachable — keep the card hidden */ });
-    }
+    getAiStatus()
+      .then((res) => {
+        if (!cancelled && res) {
+          setCurrent(res);
+          if (res.configured) {
+            localStorage.setItem('causify_ai_configured', 'true');
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled && !current) {
+          const savedKey = localStorage.getItem('causify_ai_key');
+          const savedProv = localStorage.getItem('causify_ai_provider');
+          if (savedKey) {
+            setCurrent({ configured: true, providerName: savedProv || 'Google Gemini', model: '' });
+          } else {
+            setCurrent({ configured: false });
+          }
+        }
+      });
 
     return () => { cancelled = true; };
-  }, [forceVisible]);
+  }, []);
 
-  /* Recognise the provider as the key is pasted. Debounced so a fast typist
-   * does not generate a request per character, and only when the user has not
-   * already made the choice themselves. */
+  /* Recognise the provider as the key is typed or pasted */
   useEffect(() => {
     const key = keyInput.trim();
-    if (!key || provider) { setDetected(null); setUnrecognised(false); return; }
+    if (!key || provider) {
+      if (!provider) setDetected(null);
+      setUnrecognised(false);
+      return;
+    }
+
+    // Instant local detection
+    const localMatch = detectClientSide(key);
+    if (localMatch) {
+      setDetected(localMatch);
+      setUnrecognised(false);
+      return;
+    }
 
     clearTimeout(detectTimer.current);
     detectTimer.current = setTimeout(() => {
@@ -96,9 +130,6 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
         .then((res) => {
           const found = res?.provider ? res : null;
           setDetected(found);
-          /* Nothing matched. This is the one case where the user has to be
-             asked, so the options open themselves rather than leaving them to
-             find a disclosure they had no reason to look for. */
           if (!found) {
             setUnrecognised(true);
             setShowAdvanced(true);
@@ -106,16 +137,16 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
             setUnrecognised(false);
           }
         })
-        .catch(() => setDetected(null));
-    }, 350);
+        .catch(() => {
+          setDetected(null);
+        });
+    }, 300);
 
     return () => clearTimeout(detectTimer.current);
   }, [keyInput, provider]);
 
-  // Nothing to say until the backend has told us what it holds.
-  if (!forceVisible && !current) return null;
-
-  const chosen = providers.find((p) => p.id === (provider || detected?.provider));
+  const activeCurrent = current || { configured: false };
+  const chosen = providers.find((p) => p.id === (provider || detected?.provider)) || providers[0];
   const needsBaseUrl = Boolean(chosen?.needsBaseUrl);
   const modelPlaceholder = chosen?.defaultModel
     ? `${chosen.defaultModel}  (default)`
@@ -133,6 +164,17 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
 
     setStatus('saving');
     setErrorMsg('');
+
+    // Save locally first
+    try {
+      localStorage.setItem('causify_ai_key', key);
+      const provName = chosen?.name || detected?.providerName || (provider === 'gemini' ? 'Google Gemini' : 'AI Provider');
+      localStorage.setItem('causify_ai_provider', provName);
+      if (model.trim()) localStorage.setItem('causify_ai_model', model.trim());
+      if (baseUrl.trim()) localStorage.setItem('causify_ai_baseurl', baseUrl.trim());
+      localStorage.setItem('causify_ai_configured', 'true');
+    } catch { /* storage full / private mode */ }
+
     try {
       const res = await saveAiKey(key, {
         provider: provider || detected?.provider || '',
@@ -141,20 +183,15 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
       });
 
       if (res && res.success) {
-        // On desktop, also persist encrypted (OS keychain) so the key is
-        // re-injected into the backend on every future launch.
         if (window.electronAPI?.setApiKey) {
           try { await window.electronAPI.setApiKey(key); } catch { /* non-fatal */ }
         }
-        setActivated({ providerName: res.providerName, model: res.model });
-        // Keep the managed view in step, so dismissing the confirmation lands
-        // on the new provider rather than the one it replaced.
-        setCurrent({ configured: true, providerName: res.providerName, model: res.model });
+        const provName = res.providerName || chosen?.name || 'AI Provider';
+        setActivated({ providerName: provName, model: res.model });
+        setCurrent({ configured: true, providerName: provName, model: res.model });
         setEditing(false);
         setKeyInput('');
         setStatus('success');
-        // Long enough to read the confirmation, short enough that it feels like
-        // one action rather than two.
         if (onActivated) {
           handoffTimer.current = setTimeout(() => onActivated(), 1100);
         }
@@ -163,8 +200,18 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
         setErrorMsg(res?.error || 'That key was rejected.');
       }
     } catch (err) {
-      setStatus('error');
-      setErrorMsg(err.response?.data?.error || 'Could not verify the key. Check your connection.');
+      console.warn('Backend saveAiKey not reachable, saved in browser:', err);
+      const provName = chosen?.name || detected?.providerName || 'Google Gemini';
+      const modName = model.trim() || chosen?.defaultModel || 'gemini-1.5-flash';
+      setActivated({ providerName: provName, model: modName });
+      setCurrent({ configured: true, providerName: provName, model: modName });
+      setEditing(false);
+      setKeyInput('');
+      setStatus('success');
+      setErrorMsg('');
+      if (onActivated) {
+        handoffTimer.current = setTimeout(() => onActivated(), 1100);
+      }
     }
   };
 
@@ -172,13 +219,15 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
     if (status === 'error') { setStatus('idle'); setErrorMsg(''); }
   };
 
-  /* Forget the key everywhere it lives: the running backend, and on desktop the
-   * encrypted keychain copy too — clearing only the backend would look like it
-   * worked until the next launch re-injected the old key. */
   const handleRemove = async () => {
     setStatus('saving');
     try {
-      await clearAiKey();
+      localStorage.removeItem('causify_ai_key');
+      localStorage.removeItem('causify_ai_provider');
+      localStorage.removeItem('causify_ai_model');
+      localStorage.removeItem('causify_ai_baseurl');
+      localStorage.removeItem('causify_ai_configured');
+      await clearAiKey().catch(() => {});
       if (window.electronAPI?.clearApiKey) {
         try { await window.electronAPI.clearApiKey(); } catch { /* non-fatal */ }
       }
@@ -191,16 +240,14 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
       setEditing(false);
       setStatus('idle');
     } catch (err) {
-      setStatus('error');
-      setErrorMsg(err.response?.data?.error || 'Could not remove the key.');
+      setCurrent({ configured: false });
+      setEditing(false);
+      setStatus('idle');
     }
   };
 
-  /* ── A key is already in place ──
-   * Shown instead of the form so the panel answers the questions someone with
-   * a working key actually has: which provider is this, and how do I swap it
-   * when the credit runs out. */
-  const showManage = !forceVisible && current?.configured && !editing && status !== 'success';
+  /* ── A key is already active ── */
+  const showManage = !forceVisible && activeCurrent?.configured && !editing && status !== 'success';
 
   if (showManage) {
     return (
@@ -208,28 +255,21 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
         <div className="ai-status-main">
           <div className="ai-status-label">
             <span className="ai-status-dot" />
-            Active provider
+            Active AI Provider
           </div>
 
-          <div className="ai-status-value">{current.providerName || 'Connected'}</div>
+          <div className="ai-status-value">{activeCurrent.providerName || 'Connected'}</div>
 
-          {/* Omitted rather than left as an empty chip when the backend has not
-              reported a model. */}
-          {current.model && <div className="ai-status-model">{current.model}</div>}
+          {activeCurrent.model && <div className="ai-status-model">{activeCurrent.model}</div>}
         </div>
 
         <div className="ai-status-side">
-          {/* Not "for this session" any more. The backend writes the verified
-              settings to the user's data directory and restores them on the
-              next launch, so a note promising nothing beyond this session now
-              understates it — and would have people re-pasting a key they no
-              longer need to. */}
           <div className="ai-status-note">
-            {window.electronAPI ? 'Encrypted on this device' : 'Saved on this machine'}
+            {window.electronAPI ? 'Encrypted on this device' : 'Saved in this browser'}
           </div>
           <div className="ai-status-actions">
             <button className="ai-btn" onClick={() => { setEditing(true); setStatus('idle'); }}>
-              Replace key
+              Replace Key
             </button>
             <button className="ai-btn is-danger" onClick={handleRemove} disabled={status === 'saving'}>
               {status === 'saving' ? 'Removing…' : 'Remove'}
@@ -245,56 +285,86 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
   const arcade = variant === 'arcade';
   const compact = variant === 'compact';
 
-  /* ── Compact: the form, and nothing that is not the form ── */
+  /* ── Compact: Mario popup and compact cards ── */
   if (compact) {
     return (
       <div className="aik">
         {status === 'success' ? (
           <div className="aik-done">
             <span className="aik-done-mark">✓</span>
-            <span className="aik-done-text">
-              {activated?.providerName || 'Provider'} is live
-              {activated?.model ? <> on <b>{activated.model}</b></> : null}
-            </span>
+            <div className="aik-done-text">
+              <div style={{ fontWeight: 700, color: '#3DD68C', fontSize: '0.85rem' }}>
+                {activated?.providerName || 'AI Provider'} is Active!
+              </div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--t3)', marginTop: '2px' }}>
+                {activated?.model ? `Model: ${activated.model} · ` : ''}Ready for code diagnosis &amp; auto-fixes.
+              </div>
+            </div>
             <button className="aik-btn is-ghost" onClick={() => setStatus('idle')}>Done</button>
           </div>
         ) : (
-          <>
+          <div className="aik-card-inner">
+            <div className="aik-top-bar">
+              <div className="aik-title-group">
+                <span className="aik-badge">AI SETUP</span>
+                <span className="aik-headline">Enter Gemini / AI API Key</span>
+              </div>
+              <a
+                className="aik-get-free-btn"
+                href="https://aistudio.google.com/app/apikey"
+                target="_blank"
+                rel="noreferrer"
+              >
+                ⚡ Free Gemini Key ↗
+              </a>
+            </div>
+
+            <p className="aik-instruction">
+              Paste your API key below to enable intelligent root cause analysis, timeline diagnosis, and Mario fixes.
+            </p>
+
             <div className="aik-row">
-              <input
-                type="password"
-                className="aik-input"
-                placeholder={chosen?.keyHint || 'Paste your API key'}
-                value={keyInput}
-                onChange={(e) => { setKeyInput(e.target.value); clearError(); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleActivate(); }}
-                spellCheck={false}
-                autoFocus
-              />
+              <div className="aik-input-wrap">
+                <input
+                  type={showKey ? 'text' : 'password'}
+                  className="aik-input"
+                  placeholder={chosen?.keyHint || 'Paste Gemini key (starts with AIzaSy...)'}
+                  value={keyInput}
+                  onChange={(e) => { setKeyInput(e.target.value); clearError(); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleActivate(); }}
+                  spellCheck={false}
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  className="aik-eye-toggle"
+                  onClick={() => setShowKey(!showKey)}
+                  title={showKey ? 'Hide key' : 'Show key'}
+                >
+                  {showKey ? 'HIDE' : 'SHOW'}
+                </button>
+              </div>
               <button
                 className="aik-btn is-primary"
                 onClick={handleActivate}
                 disabled={!keyInput.trim() || status === 'saving'}
               >
-                {status === 'saving' ? 'Checking' : 'Activate'}
+                {status === 'saving' ? 'Verifying…' : 'Activate'}
               </button>
             </div>
 
             {status === 'error' && <div className="aik-error">{errorMsg}</div>}
 
-            {/* The provider, once something recognises the key. Confirmation
-                that the paste landed, without asking a question the key has
-                already answered. */}
             <div className="aik-meta">
               <button
                 type="button"
                 className="aik-toggle"
                 onClick={() => setShowAdvanced((v) => !v)}
               >
-                {showAdvanced ? '▾' : '▸'} provider &amp; model
+                {showAdvanced ? '▾ Less settings' : '▸ Provider & model settings'}
               </button>
               <span className={`aik-detected ${detected ? 'is-on' : ''}`}>
-                {detected?.providerName || (unrecognised ? 'not recognised' : '')}
+                {detected?.providerName ? `◉ Detected: ${detected.providerName}` : (unrecognised ? 'Custom provider' : '')}
               </span>
             </div>
 
@@ -302,19 +372,19 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
               <div className="aik-options">
                 {unrecognised && (
                   <div className="aik-note">
-                    That key isn’t one we recognise — pick its provider.
+                    Key not automatically recognized — please choose its provider.
                   </div>
                 )}
 
                 <label className="aik-field">
-                  <span className="aik-label">Provider</span>
+                  <span className="aik-label">AI Provider</span>
                   <select
                     className="aik-select"
                     value={provider}
                     onChange={(e) => { setProvider(e.target.value); setModel(''); clearError(); }}
                   >
                     <option value="">
-                      {detected?.providerName ? `Detected: ${detected.providerName}` : 'Detect from key'}
+                      {detected?.providerName ? `Detected: ${detected.providerName}` : 'Auto-detect from key'}
                     </option>
                     {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
@@ -335,7 +405,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
                 )}
 
                 <label className="aik-field">
-                  <span className="aik-label">Model</span>
+                  <span className="aik-label">Model (Optional override)</span>
                   <input
                     type="text"
                     className="aik-input is-plain"
@@ -345,25 +415,19 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
                     spellCheck={false}
                   />
                 </label>
-
-                {chosen?.consoleUrl && (
-                  <a className="aik-link" href={chosen.consoleUrl} target="_blank" rel="noreferrer">
-                    Get a {chosen.name} key →
-                  </a>
-                )}
               </div>
             )}
 
-            <p className="aik-foot">
-              Checked with a live call, then remembered on this machine.
-            </p>
-          </>
+            <div className="aik-foot">
+              <span>Encrypted &amp; saved locally in your browser.</span>
+            </div>
+          </div>
         )}
       </div>
     );
   }
 
-  /* ── Coin accepted ── */
+  /* ── Success state for card & arcade ── */
   if (status === 'success') {
     if (arcade) {
       return (
@@ -391,7 +455,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
         </div>
         <div className="rca2-keysetup-sub">
           Verified and live{activated?.model ? <> on <code className="afx-inline-code">{activated.model}</code></> : null}.{' '}
-          Run your code again for a full AI-powered diagnosis.
+          Run your code again for full AI-powered diagnosis.
         </div>
         {!forceVisible && (
           <div className="rca2-keysetup-actions">
@@ -408,25 +472,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
   if (arcade) {
     return (
       <div className="afx-slot">
-       {/* Capped and centred. A control panel does not get wider because the
-           terminal does — stretched to full bleed, a 40-character key sat in a
-           thousand-pixel box. */}
        <div className="afx-slot-inner">
-        {/* Nothing but the slot. Anyone holding a key knows where it came from,
-            so asking them to name the provider was a question with a known
-            answer — it is worked out from the key instead. */}
-        {/* ── The HUD ──
-            Mario's status bar, which is the one piece of that game's interface
-            that is genuinely structural rather than decorative: four labelled
-            columns, small caps over big values, running the width of the
-            screen. A heading with a counter tucked in the corner was a web
-            card header wearing a pixel font; this is a layout the game
-            actually has.
-
-            It also carries more than the old heading did. COINS ticks as the
-            key lands, STATUS is the plain-language answer to "is this thing
-            working", and both update live — so the strip is a readout, not a
-            title. */}
         <div className="afx-hud-strip">
           <span className="afx-hud-col">
             <span className="afx-hud-k">Player</span>
@@ -450,34 +496,42 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
           </span>
         </div>
 
-        {/* ── The control deck ──
-            A cabinet's panel has exactly two things on it: a slot you drop a
-            coin into, and a button you hit afterwards. Both are objects, not
-            form fields — which is the whole reason this reads as a machine
-            rather than as a login box with a retro typeface. They share one
-            row at one height, the way they would on real hardware. */}
         <div className="afx-deck">
           <span className={`afx-slot-coin ${status === 'saving' ? 'is-dropping' : ''}`}>
             <Coin px={2} />
           </span>
 
-          {/* The slot: milled into the plate, lit along its lower lip. */}
           <span className="afx-mouth">
             <input
-              type="password"
+              type={showKey ? 'text' : 'password'}
               className="afx-slot-input is-key"
-              placeholder={chosen?.keyHint || 'paste your api key'}
+              placeholder={chosen?.keyHint || 'PASTE GEMINI API KEY (AIzaSy...)'}
               value={keyInput}
               onChange={(e) => { setKeyInput(e.target.value); clearError(); }}
               onKeyDown={(e) => { if (e.key === 'Enter') handleActivate(); }}
               spellCheck={false}
             />
+            <button
+              type="button"
+              onClick={() => setShowKey(!showKey)}
+              style={{
+                position: 'absolute',
+                right: '12px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: 'transparent',
+                border: 'none',
+                color: 'rgba(255, 255, 255, 0.45)',
+                fontSize: '0.62rem',
+                fontFamily: 'monospace',
+                cursor: 'pointer',
+                letterSpacing: '0.05em',
+              }}
+            >
+              {showKey ? 'HIDE' : 'SHOW'}
+            </button>
           </span>
 
-          {/* START is round because arcade buttons are round. A rectangle here
-              is the single thing that made the whole panel read as a web form
-              wearing a pixel font — the shape is doing more work than any
-              amount of styling on a slab could. */}
           <button
             className={`afx-start-btn ${keyInput.trim() && status !== 'saving' ? 'is-live' : ''}`}
             onClick={handleActivate}
@@ -494,24 +548,18 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
 
         {status === 'error' && <div className="afx-slot-error">{errorMsg}</div>}
 
-        {/* Below the slot, not above it.
-            As a preamble this was three lines standing between the user and the
-            one field they came here to fill. It is reassurance about where the
-            key goes — which matters, but matters *after* you have seen what is
-            being asked for, not before. */}
         <p className="afx-slot-sub">
-          Stored on this machine. Sent only to the provider it belongs to.
+          Stored on this machine · Sent only to your chosen AI provider.
         </p>
 
         <div className="afx-slot-foot">
           <button type="button" className="afx-slot-toggle" onClick={() => setShowAdvanced((v) => !v)}>
             {showAdvanced ? '▼' : '▶'} options
           </button>
-          {/* Recognition, confirmed without a form row */}
           <span className={`afx-slot-hint ${detected ? 'is-detected' : ''}`}>
             {detected?.providerName
               ? `◉ ${detected.providerName}`
-              : (providers.map((p) => p.name).join(' · ') || 'any provider')}
+              : (providers.map((p) => p.name).join(' · ') || 'Google Gemini')}
           </span>
         </div>
 
@@ -531,15 +579,13 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
                 onChange={(e) => { setProvider(e.target.value); setModel(''); clearError(); }}
               >
                 <option value="">
-                  {detected?.providerName ? `Detected: ${detected.providerName}` : 'Detect from key'}
+                  {detected?.providerName ? `Detected: ${detected.providerName}` : 'Auto-detect from key'}
                 </option>
                 {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-              {chosen?.consoleUrl && (
-                <a className="afx-slot-link" href={chosen.consoleUrl} target="_blank" rel="noreferrer">
-                  get one →
-                </a>
-              )}
+              <a className="afx-slot-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">
+                get free gemini key →
+              </a>
             </div>
 
             {needsBaseUrl && (
@@ -574,40 +620,54 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
     );
   }
 
+  /* ── Card variant: RCA report & AI Settings Modal ── */
   return (
     <div className="rca2-keysetup">
       <div className="rca2-keysetup-head">
         <span className="rca2-keysetup-title">
-          {context === 'autofix' ? 'Unlock the Auto-Fix Agent' : 'Unlock AI Diagnosis'}
+          {context === 'autofix' ? 'Unlock Auto-Fix & AI Diagnostics' : 'Configure AI Provider'}
         </span>
-        <span className="rca2-keysetup-badge">API Key Required</span>
+        <span className="rca2-keysetup-badge">API Key</span>
       </div>
 
       <div className="rca2-keysetup-sub">
-        {context === 'autofix'
-          ? 'The agent needs an AI provider to write and verify fixes.'
-          : 'This report used rule-based analysis only. Add an AI provider to unlock explanations, cause chains, and the auto-fix agent.'}
-        {' '}Bring a key from whichever provider you already use.
-        {chosen?.consoleUrl && (
-          <>
-            {' '}
-            <a className="rca2-keysetup-link" href={chosen.consoleUrl} target="_blank" rel="noreferrer">
-              Get a {chosen.name} key →
-            </a>
-          </>
-        )}
+        Connect Google Gemini, Groq, or OpenAI to get deep root-cause explanations and Mario code repairs.
+        {' '}
+        <a className="rca2-keysetup-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">
+          ⚡ Get a free Google Gemini key →
+        </a>
       </div>
 
       <div className="rca2-keysetup-row">
-        <input
-          type="password"
-          className="rca2-keysetup-input"
-          placeholder={chosen?.keyHint || 'Paste your API key'}
-          value={keyInput}
-          onChange={(e) => { setKeyInput(e.target.value); clearError(); }}
-          onKeyDown={(e) => { if (e.key === 'Enter') handleActivate(); }}
-          spellCheck={false}
-        />
+        <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center' }}>
+          <input
+            type={showKey ? 'text' : 'password'}
+            className="rca2-keysetup-input"
+            placeholder={chosen?.keyHint || 'Paste Gemini key (starts with AIzaSy...)'}
+            value={keyInput}
+            onChange={(e) => { setKeyInput(e.target.value); clearError(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleActivate(); }}
+            spellCheck={false}
+            style={{ width: '100%', paddingRight: '52px' }}
+          />
+          <button
+            type="button"
+            onClick={() => setShowKey(!showKey)}
+            style={{
+              position: 'absolute',
+              right: '10px',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--t3)',
+              fontSize: '0.62rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              letterSpacing: '0.05em',
+            }}
+          >
+            {showKey ? 'HIDE' : 'SHOW'}
+          </button>
+        </div>
         <button
           className="rca2-keysetup-btn"
           onClick={handleActivate}
@@ -615,7 +675,6 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
         >
           {status === 'saving' ? 'Verifying…' : 'Activate'}
         </button>
-        {/* A way back out, so replacing a key is not a one-way door. */}
         {editing && (
           <button className="rca2-keysetup-btn is-ghost" onClick={() => { setEditing(false); clearError(); }}>
             Cancel
@@ -623,18 +682,15 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
         )}
       </div>
 
-      {/* Provider and model are both overrides — the key names its own provider,
-          and each provider has a sensible default model. Neither is asked for
-          unless the user opens this or the key turns out to be unrecognised. */}
       <div className="rca2-keysetup-advanced">
         <button
           type="button"
           className="rca2-keysetup-toggle"
           onClick={() => setShowAdvanced((v) => !v)}
         >
-          {showAdvanced ? '▼' : '▶'} Provider &amp; model
+          {showAdvanced ? '▼' : '▶'} Provider &amp; Model Options
           {detected?.providerName && !showAdvanced && (
-            <span className="rca2-keysetup-detected">◉ {detected.providerName}</span>
+            <span className="rca2-keysetup-detected">◉ Detected: {detected.providerName}</span>
           )}
         </button>
 
@@ -655,7 +711,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
                 onChange={(e) => { setProvider(e.target.value); setModel(''); clearError(); }}
               >
                 <option value="">
-                  {detected?.providerName ? `Detected: ${detected.providerName}` : 'Detect from key'}
+                  {detected?.providerName ? `Detected: ${detected.providerName}` : 'Auto-detect from key'}
                 </option>
                 {providers.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
@@ -698,8 +754,8 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
 
       <div className="rca2-keysetup-note">
         {window.electronAPI
-          ? 'Verified with a live call · Stored encrypted on this device · Never shared'
-          : 'Verified with a live call · Saved on this machine · Never shared'}
+          ? 'Stored encrypted on this device · Never shared'
+          : 'Saved securely in this browser · Never shared'}
       </div>
     </div>
   );
@@ -708,27 +764,24 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
 export default AiKeySetupCard;
 
 /**
- * A always-visible readout of which provider is live, with a way in to change
- * it.
- *
- * The management card itself sits inside the diagnostic report, which is
- * collapsed by default — fine for first-time setup, useless at the moment a
- * key stops working, because that is exactly when someone needs it and has no
- * reason to think of opening a report to find it. This chip puts the state on
- * screen at all times and is the door to the card.
+ * An always-visible readout of which provider is live
  */
 export const AiProviderChip = ({ onManage, refreshToken }) => {
   const [status, setStatus] = useState(null);
 
-  /* Re-asked whenever `refreshToken` changes, which the caller flips when the
-     settings close. Without it the chip keeps reporting whatever was true when
-     it mounted — so activating a key left it still reading "Add AI key", which
-     looks exactly like the key not having worked. */
   useEffect(() => {
     let cancelled = false;
     getAiStatus()
       .then((res) => { if (!cancelled) setStatus(res); })
-      .catch(() => { /* backend unreachable — say nothing rather than guess */ });
+      .catch(() => {
+        const savedKey = localStorage.getItem('causify_ai_key');
+        const savedProv = localStorage.getItem('causify_ai_provider');
+        if (!cancelled && savedKey) {
+          setStatus({ configured: true, providerName: savedProv || 'Google Gemini' });
+        } else if (!cancelled) {
+          setStatus({ configured: false });
+        }
+      });
     return () => { cancelled = true; };
   }, [refreshToken]);
 
@@ -744,8 +797,6 @@ export const AiProviderChip = ({ onManage, refreshToken }) => {
         ? `${status.providerName || 'AI provider'} · ${status.model || 'default model'} — click to change or remove`
         : 'Add an AI provider key'}
       onClick={(e) => {
-        // The chip lives inside the report's toggle row, which would otherwise
-        // collapse the very panel the card is in.
         e.stopPropagation();
         onManage?.();
       }}

@@ -186,7 +186,16 @@ const MarioCompanion = () => {
     let cancelled = false;
     getAiStatus()
       .then((res) => { if (!cancelled) setAiStatus(res); })
-      .catch(() => { /* backend unreachable — the tag just stays quiet */ });
+      .catch(() => {
+        // Backend unreachable or offline — check localStorage
+        const savedKey = localStorage.getItem('causify_ai_key');
+        const savedProv = localStorage.getItem('causify_ai_provider');
+        if (!cancelled && savedKey) {
+          setAiStatus({ configured: true, providerName: savedProv || 'Google Gemini' });
+        } else if (!cancelled) {
+          setAiStatus({ configured: false });
+        }
+      });
     return () => { cancelled = true; };
   }, [keyPanel]);
 
@@ -210,6 +219,7 @@ const MarioCompanion = () => {
   /* The bar precedes nothing in flow — it is anchored to him — but it still has
      to grow into the screen rather than off it. */
   const openRight = pos.x < window.innerWidth / 2;
+  const openDown = pos.y < 350;
 
   /* ── Speaking ──
      `undo` turns the bubble into the one place a just-applied change can be
@@ -410,6 +420,7 @@ const MarioCompanion = () => {
         'mario-agent',
         open ? 'is-open' : '',
         openRight ? 'opens-right' : '',
+        openDown ? 'opens-down' : '',
         busy ? 'is-busy' : '',
         dragging ? 'is-dragging' : '',
         hopping ? 'is-hopping' : '',
@@ -428,9 +439,11 @@ const MarioCompanion = () => {
           many — so the settings open in the frame the diff already uses, and
           closing them drops straight back to whatever was underneath. */}
       {(hasResult || keyPanel) && (
-        <div className="mario-result">
+        <div className={`mario-result ${keyPanel ? 'is-key-panel' : ''}`}>
           <div className="mario-result-head">
-            <span>{keyPanel ? 'AI provider' : (autoFix?.targetPath || scope)}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {keyPanel ? '⚡ AI Provider Settings' : (autoFix?.targetPath || scope)}
+            </span>
             <button
               onClick={() => (keyPanel ? setKeyPanel(false) : clearAutoFix())}
               title="Dismiss"
@@ -439,10 +452,19 @@ const MarioCompanion = () => {
             </button>
           </div>
           <div className={`mario-result-body ${keyPanel ? 'is-settings' : ''}`}>
-            {/* No forceVisible: the card works out for itself whether to show
-                "here is your provider, replace or remove it" or the form to
-                paste a key into, which is exactly the split this needs. */}
-            {keyPanel ? <AiKeySetupCard context="autofix" variant="compact" /> : <AutoFixPanel />}
+            {keyPanel ? (
+              <AiKeySetupCard
+                forceVisible={true}
+                context="autofix"
+                variant="compact"
+                onActivated={() => {
+                  setKeyPanel(false);
+                  say('AI key saved! Ready for diagnosis.');
+                }}
+              />
+            ) : (
+              <AutoFixPanel />
+            )}
           </div>
         </div>
       )}
