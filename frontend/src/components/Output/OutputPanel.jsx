@@ -520,6 +520,84 @@ const ScanningSegment = () => {
   );
 };
 
+const StdinBar = ({ needsInput, stdinInput, setStdinInput, onRun, isRunning }) => (
+  <div style={{
+    padding: '7px 12px',
+    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+    background: needsInput ? 'rgba(0, 162, 255, 0.06)' : 'rgba(255, 255, 255, 0.02)',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    flexWrap: 'wrap',
+    zIndex: 2,
+    position: 'relative',
+  }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+      <span style={{
+        fontSize: '0.62rem',
+        fontFamily: 'var(--font-mono, monospace)',
+        fontWeight: 800,
+        letterSpacing: '0.08em',
+        padding: '3px 7px',
+        borderRadius: '3px',
+        background: needsInput ? '#00A2FF' : 'rgba(255, 255, 255, 0.08)',
+        color: needsInput ? '#000000' : 'var(--t2)',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+      }}>
+        ⌨ INPUT (STDIN)
+      </span>
+      {needsInput && (
+        <span style={{ fontSize: '0.65rem', color: '#00A2FF', fontWeight: 600 }}>
+          ● Required by cin
+        </span>
+      )}
+    </div>
+
+    <input
+      type="text"
+      value={stdinInput}
+      onChange={(e) => setStdinInput(e.target.value)}
+      onKeyDown={(e) => { if (e.key === 'Enter') onRun(); }}
+      placeholder={needsInput ? 'Enter values for cin (e.g. 10) then click RUN or press Enter' : 'Optional custom input (passed to cin / scanf / input)...'}
+      style={{
+        flex: 1,
+        minWidth: '200px',
+        background: 'rgba(0, 0, 0, 0.45)',
+        border: needsInput ? '1px solid rgba(0, 162, 255, 0.45)' : '1px solid rgba(255, 255, 255, 0.12)',
+        borderRadius: '4px',
+        padding: '5px 10px',
+        color: '#FFFFFF',
+        fontSize: '0.75rem',
+        fontFamily: 'var(--font-mono, monospace)',
+        outline: 'none',
+      }}
+    />
+
+    <button
+      onClick={onRun}
+      disabled={isRunning}
+      style={{
+        background: 'var(--lime, #A3E635)',
+        color: '#000000',
+        border: 'none',
+        borderRadius: '4px',
+        padding: '5px 12px',
+        fontSize: '0.68rem',
+        fontWeight: 800,
+        cursor: 'pointer',
+        letterSpacing: '0.04em',
+        transition: 'opacity 0.15s ease',
+        opacity: isRunning ? 0.6 : 1,
+        flexShrink: 0,
+      }}
+    >
+      {isRunning ? 'RUNNING…' : 'RUN ▶'}
+    </button>
+  </div>
+);
+
 const OutputPanel = () => {
   const output = useEditorStore((s) => s.output);
   const error = useEditorStore((s) => s.error);
@@ -531,8 +609,15 @@ const OutputPanel = () => {
   const code = useEditorStore((s) => s.code);
   const files = useEditorStore((s) => s.files);
   const detectedProjects = useEditorStore((s) => s.detectedProjects);
+  const stdinInput = useEditorStore((s) => s.stdinInput);
+  const setStdinInput = useEditorStore((s) => s.setStdinInput);
+  const runCode = useEditorStore((s) => s.runCode);
 
   const timestamp = new Date().toLocaleTimeString([], { hour12: false });
+
+  // Detect whether code expects user input (cin, scanf, input(), Scanner, etc.)
+  const inputPatterns = /(std\s*::\s*)?cin\s*>>|scanf\s*\(|std\s*::\s*getline|\binput\s*\(|Scanner\b|BufferedReader\b|Console\s*\.\s*Read/i;
+  const needsInput = inputPatterns.test(code || '');
 
   // ── Render Dev Server for React/Node projects ──
   // If we have detected projects, OR it looks like a Node project (has package.json)
@@ -570,12 +655,21 @@ const OutputPanel = () => {
   // back to the idle placeholder and take the agent's confirmation with it.
   if (!output && !error && !autoFix) {
     return (
-      <div className="output-placeholder terminal-window-pane" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="output-placeholder terminal-window-pane" style={{ display: 'flex', flexDirection: 'column' }}>
         <div className="terminal-scanlines" />
-        <div className="dep-graph-empty" style={{ background: 'transparent', gap: '8px' }}>
-          <div style={{ textAlign: 'center' }}>
-            <div className="dep-empty-title" style={{ fontSize: '0.8rem', fontWeight: 900, letterSpacing: '0.08em', color: 'var(--t2)', textTransform: 'uppercase', marginBottom: '6px' }}>SYSTEM_IDLE</div>
-            <div className="dep-empty-sub" style={{ fontSize: '0.58rem', letterSpacing: '0.12em', color: 'var(--t4)', textTransform: 'uppercase' }}>AWAITING_SEQUENCE_EXECUTION</div>
+        <StdinBar
+          needsInput={needsInput}
+          stdinInput={stdinInput}
+          setStdinInput={setStdinInput}
+          onRun={runCode}
+          isRunning={isRunning}
+        />
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="dep-graph-empty" style={{ background: 'transparent', gap: '8px' }}>
+            <div style={{ textAlign: 'center' }}>
+              <div className="dep-empty-title" style={{ fontSize: '0.8rem', fontWeight: 900, letterSpacing: '0.08em', color: 'var(--t2)', textTransform: 'uppercase', marginBottom: '6px' }}>SYSTEM_IDLE</div>
+              <div className="dep-empty-sub" style={{ fontSize: '0.58rem', letterSpacing: '0.12em', color: 'var(--t4)', textTransform: 'uppercase' }}>AWAITING_SEQUENCE_EXECUTION</div>
+            </div>
           </div>
         </div>
       </div>
@@ -585,6 +679,14 @@ const OutputPanel = () => {
   return (
     <div className="terminal-window-pane">
       <div className="terminal-scanlines" />
+
+      <StdinBar
+        needsInput={needsInput}
+        stdinInput={stdinInput}
+        setStdinInput={setStdinInput}
+        onRun={runCode}
+        isRunning={isRunning}
+      />
 
       <div className="terminal-log-area" style={{ flex: 1, overflowY: 'auto', padding: '12px 0' }}>
         {output && output.split('\n').filter(l => l.trim()).map((line, idx) => (

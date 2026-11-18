@@ -690,6 +690,10 @@ const useEditorStore = create(persist((set, get) => ({
   // ---- AI Provider Modal State ----
   isAiModalOpen: false,
 
+  // ---- Standard Input (stdin) State ----
+  stdinInput: '',
+  setStdinInput: (stdinInput) => set({ stdinInput }),
+
   // ---- Actions: Session ----
   setSession: (sessionId, sessionName) => set({ sessionId, sessionName }),
 
@@ -3173,7 +3177,7 @@ const useEditorStore = create(persist((set, get) => ({
       } catch (backendErr) {
         // Backend unavailable (e.g. running on Vercel)
         // Seamlessly compile & execute via cloud runner
-        const cloudResult = await executeCloudCode(codeToSend, language);
+        const cloudResult = await executeCloudCode(codeToSend, language, get().stdinInput || '');
         const parsedGraph = parseExecutionGraph(codeToSend, language);
         result = {
           output: cloudResult.output || '',
