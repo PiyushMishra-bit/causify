@@ -2,7 +2,7 @@
 # -----------------------------------------------
 
 server:
-  port: 8080
+  port: ${PORT:8080}
   tomcat:
     max-http-form-post-size: 100MB
     max-swallow-size: 100MB

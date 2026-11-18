@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: causify-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: AI_API_KEY
+        sync: false
