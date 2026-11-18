@@ -27,27 +27,35 @@ const JUDGE0_LANGUAGES = {
   rb: 72,
 };
 
-// Safe UTF-8 Base64 encoding for browsers
+// Safe UTF-8 Base64 encoding for browsers and environments
 const toBase64 = (str) => {
   if (!str) return '';
   try {
-    return window.btoa(unescape(encodeURIComponent(str)));
+    if (typeof window !== 'undefined' && window.btoa) {
+      return window.btoa(unescape(encodeURIComponent(str)));
+    }
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(str, 'utf-8').toString('base64');
+    }
+    return typeof btoa !== 'undefined' ? btoa(str) : '';
   } catch {
-    return window.btoa(str);
+    return '';
   }
 };
 
-// Safe UTF-8 Base64 decoding for browsers
+// Safe UTF-8 Base64 decoding for browsers and environments
 const fromBase64 = (str) => {
   if (!str) return '';
   try {
-    return decodeURIComponent(escape(window.atob(str)));
-  } catch {
-    try {
-      return window.atob(str);
-    } catch {
-      return str;
+    if (typeof window !== 'undefined' && window.atob) {
+      return decodeURIComponent(escape(window.atob(str)));
     }
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(str, 'base64').toString('utf-8');
+    }
+    return typeof atob !== 'undefined' ? atob(str) : str;
+  } catch {
+    return str;
   }
 };
 

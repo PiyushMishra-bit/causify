@@ -55,9 +55,11 @@ const TerminalPanel = () => {
   const panelRef = useRef(null);
 
   // ── Terminal instance management ──
-  const [termSessions, setTermSessions] = useState([]); // [{ id, label }]
+  const [termSessions, setTermSessions] = useState([
+    { id: 'term-1', label: 'Terminal 1' }
+  ]);
   const [activeTermIdx, setActiveTermIdx] = useState(0);
-  const termIdCounter = useRef(0);
+  const termIdCounter = useRef(1);
 
   // Create a new terminal session
   const addTerminalSession = useCallback(() => {

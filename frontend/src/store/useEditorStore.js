@@ -182,7 +182,7 @@ const normalizeCredits = (list) => {
 };
 let connectionLostTimer = null;
 
-const parseExecutionGraph = (code, language) => {
+export const parseExecutionGraph = (code, language) => {
   if (!code) return { nodes: [], edges: [] };
 
   const lines = code.split('\n');
@@ -3061,37 +3061,90 @@ const useEditorStore = create(persist((set, get) => ({
 
   // ---- Compound Actions ----
   runCode: async () => {
-    const { code, language, sessionId, isRunning, isReplaying, files } = get();
+    const { code, language, sessionId, isRunning, isReplaying, files, activePath } = get();
     if (isRunning || isReplaying) return;
 
-    // Detect if the code requires interactive user input (cin, input(), Scanner, etc.)
-    const inputPatterns = {
-      cpp: /(std\s*::\s*)?cin\s*>>|scanf\s*\(|std\s*::\s*getline|getchar\s*\(/i,
-      c: /scanf\s*\(|gets\s*\(|getchar\s*\(/i,
-      python: /\binput\s*\(|sys\s*\.\s*stdin\s*\.\s*read/i,
-      java: /Scanner\b|System\s*\.\s*in|BufferedReader\b|console\s*\(\s*\)\s*\.\s*readLine/i,
-      javascript: /readline\b|prompt\s*\(|process\s*\.\s*stdin/i,
-      typescript: /readline\b|prompt\s*\(|process\s*\.\s*stdin/i,
-      csharp: /Console\s*\.\s*Read/i
-    };
-    const lang = language ? language.toLowerCase() : '';
-    const needsInput = inputPatterns[lang] 
-      ? inputPatterns[lang].test(code)
-      : Object.values(inputPatterns).some(regex => regex.test(code));
+    // Detect target file & language
+    const currentFiles = files || {};
+    const path = activePath || (Object.keys(currentFiles)[0] || '');
+    const currentCode = (path && currentFiles[path] !== undefined) ? currentFiles[path] : code;
+    const lang = path ? get().detectLanguage(path) : (language ? language.toLowerCase() : 'cpp');
 
-    // If Electron is running and the program needs user input, run it in the native interactive CLI terminal
-    if (window.electronAPI && needsInput) {
+    const isStaticWebProject = path.toLowerCase().endsWith('.html') || Object.keys(currentFiles).some(p => p.toLowerCase().endsWith('.html'));
+
+    // If static HTML, preview in Output tab iframe
+    if (isStaticWebProject) {
+      set({
+        isRunning: true,
+        isTerminalOpen: true,
+        terminalHeight: 400,
+        terminalActiveTab: 'output',
+        layoutMode: 'default',
+        error: '',
+        missingTool: null,
+      });
+
+      try {
+        let codeToSend = currentCode;
+        if (Object.keys(currentFiles).length > 1) {
+          codeToSend = Object.entries(currentFiles)
+            .map(([p, content]) => `// ── FILE: ${p} ──\n${content}`)
+            .join('\n\n');
+        }
+
+        let result = null;
+        try {
+          result = await executeCode(sessionId, codeToSend, lang);
+        } catch {
+          const cloudResult = await executeCloudCode(codeToSend, lang, get().stdinInput || '');
+          result = {
+            output: cloudResult.output || '',
+            error: cloudResult.error || '',
+            rootCause: null,
+            causalityGraph: parseExecutionGraph(codeToSend, lang),
+          };
+        }
+        get().handleExecutionResult(result);
+        set({ terminalActiveTab: 'output' });
+      } catch (err) {
+        get().handleExecutionResult({
+          output: '',
+          error: err.message || 'Execution failed',
+          causalityGraph: parseExecutionGraph(currentCode, lang),
+        });
+        set({ isRunning: false });
+      }
+      return;
+    }
+
+    // For all programming languages (C++, C, Python, Java, JavaScript, TypeScript, etc.):
+    const filename = path ? path.split(/[\\/]/).pop() : `main.${lang === 'python' ? 'py' : lang === 'cpp' ? 'cpp' : lang === 'c' ? 'c' : lang === 'java' ? 'java' : 'js'}`;
+    const baseName = filename.replace(/\.[^/.]+$/, "");
+
+    let runCommand = '';
+    if (lang === 'python') {
+      runCommand = `python -u "${filename}"`;
+    } else if (lang === 'cpp' || lang === 'c++') {
+      runCommand = `g++ "${filename}" -o "${baseName}" && ./"${baseName}"`;
+    } else if (lang === 'c') {
+      runCommand = `gcc "${filename}" -o "${baseName}" && ./"${baseName}"`;
+    } else if (lang === 'java') {
+      runCommand = `java "${filename}"`;
+    } else if (lang === 'typescript') {
+      runCommand = `npx ts-node "${filename}"`;
+    } else {
+      runCommand = `node "${filename}"`;
+    }
+
+    // If running in Electron, save temp file and execute native path
+    if (window.electronAPI) {
       try {
         const extMap = { python: '.py', java: '.java', cpp: '.cpp', 'c++': '.cpp', c: '.c', javascript: '.js', typescript: '.ts' };
         const ext = extMap[lang] || '.txt';
-        const filename = `temp_${Date.now()}${ext}`;
-        
-        // Write the editor code to a temporary file in the local filesystem
-        const filePath = await window.electronAPI.saveTempFile({ content: code, filename });
-        
+        const tempName = filename.includes('.') ? filename : `temp_${Date.now()}${ext}`;
+        const filePath = await window.electronAPI.saveTempFile({ content: currentCode, filename: tempName });
         const isWindows = window.navigator.userAgent.toLowerCase().includes('win');
-        let runCommand = '';
-        
+
         if (lang === 'python') {
           runCommand = `python -u "${filePath}"`;
         } else if (lang === 'cpp' || lang === 'c++') {
@@ -3105,103 +3158,46 @@ const useEditorStore = create(persist((set, get) => ({
         } else {
           runCommand = `node "${filePath}"`;
         }
-
-        // Switch active tab to 'terminal' and queue the run command to execute in PTY
-        const parsedGraph = parseExecutionGraph(code, language);
-        
-        // Create a snapshot for this interactive PTY run so it is saved in timeline history
-        let snapData = null;
-        if (sessionId) {
-          try {
-            snapData = await createSnapshot(sessionId, code, 'system');
-          } catch (e) {
-            console.error('[EditorStore] Failed to create snapshot on backend:', e);
-          }
-        }
-        
-        const snapshotId = snapData?.id || `local-${Date.now()}`;
-        const newSnapshot = {
-          id: snapshotId,
-          code,
-          userId: 'system',
-          timestamp: snapData?.timestamp || new Date().toISOString(),
-          diff: snapData?.diff || '',
-          hasError: false,
-          output: '',
-          error: '',
-          rootCause: null,
-          causalityGraph: parsedGraph
-        };
-        get().addSnapshot(newSnapshot);
-
-        set({
-          output: '',
-          error: '',
-          rootCause: null,
-          causalityGraph: parsedGraph,
-          terminalActiveTab: 'terminal',
-          isTerminalOpen: true,
-          pendingTerminalCommand: runCommand
-        });
-        return;
       } catch (err) {
-        console.error('[EditorStore] Failed to save/run interactive code in terminal:', err);
+        console.error('[EditorStore] Failed to save/run interactive code in Electron terminal:', err);
       }
     }
 
-    const isStaticWebProject = files && Object.keys(files).some(p => p.toLowerCase().endsWith('.html'));
+    const parsedGraph = parseExecutionGraph(currentCode, lang);
+
+    // Timeline snapshot
+    let snapData = null;
+    if (sessionId) {
+      try {
+        snapData = await createSnapshot(sessionId, currentCode, 'system');
+      } catch (e) {
+        console.error('[EditorStore] Failed to create snapshot on backend:', e);
+      }
+    }
+    const snapshotId = snapData?.id || `local-${Date.now()}`;
+    const newSnapshot = {
+      id: snapshotId,
+      code: currentCode,
+      userId: 'system',
+      timestamp: snapData?.timestamp || new Date().toISOString(),
+      diff: snapData?.diff || '',
+      hasError: false,
+      output: '',
+      error: '',
+      rootCause: null,
+      causalityGraph: parsedGraph
+    };
+    get().addSnapshot(newSnapshot);
 
     set({
-      isRunning: true,
-      isTerminalOpen: true,
-      terminalHeight: isStaticWebProject ? 400 : 280,
-      terminalActiveTab: 'output',
-      layoutMode: 'default',
+      output: '',
       error: '',
-      // A new run re-asks the question; the last answer must not linger.
-      missingTool: null
+      rootCause: null,
+      causalityGraph: parsedGraph,
+      terminalActiveTab: 'terminal',
+      isTerminalOpen: true,
+      pendingTerminalCommand: runCommand,
     });
-
-    try {
-      // For static projects, send ALL files combined so the graph can analyze JS/CSS too
-      let codeToSend = code;
-      if (isStaticWebProject && files && Object.keys(files).length > 1) {
-        codeToSend = Object.entries(files)
-          .map(([path, content]) => `// ── FILE: ${path} ──\n${content}`)
-          .join('\n\n');
-      }
-
-      let result = null;
-      try {
-        result = await executeCode(sessionId, codeToSend, language);
-      } catch (backendErr) {
-        // Backend unavailable (e.g. running on Vercel)
-        // Seamlessly compile & execute via cloud runner
-        const cloudResult = await executeCloudCode(codeToSend, language, get().stdinInput || '');
-        const parsedGraph = parseExecutionGraph(codeToSend, language);
-        result = {
-          output: cloudResult.output || '',
-          error: cloudResult.error || '',
-          rootCause: cloudResult.rootCause || null,
-          causalityGraph: parsedGraph,
-        };
-      }
-
-      get().handleExecutionResult(result);
-      // Keep output tab active for static files
-      if (isStaticWebProject) {
-        set({ terminalActiveTab: 'output' });
-      }
-    } catch (err) {
-      console.error('[Execution Error]', err);
-      const parsedGraph = parseExecutionGraph(code, language);
-      get().handleExecutionResult({
-        output: '',
-        error: err.message || 'Execution failed.',
-        causalityGraph: parsedGraph,
-      });
-      set({ isRunning: false });
-    }
   },
   loadSessionHistory: async (sessionId) => {
     if (!sessionId) return;
@@ -3287,7 +3283,7 @@ const useEditorStore = create(persist((set, get) => ({
       commitSuggestion: result.commitSuggestion || null,
       // Auto-open terminal on result
       isTerminalOpen: true,
-      terminalActiveTab: 'output',
+      terminalActiveTab: get().terminalActiveTab === 'terminal' ? 'terminal' : 'output',
       terminalLayoutMode: 'normal'
     });
     /* No checkpoint here. Pressing Run is not a decision to save the project,
