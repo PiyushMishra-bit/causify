@@ -29,7 +29,12 @@ frontend/resources/bin/linux/
 data/
 **/data/
 *.mv.db
+*.lock.db
 *.trace.db
+
+# Build Tools
+tools/
+**/tools/
 
 # Logs
 logs/

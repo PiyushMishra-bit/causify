@@ -10,7 +10,7 @@ import { getAiStatus, getAiProviders, detectAiProvider, saveAiKey, clearAiKey } 
 import { PixelSprite, Coin, MARIO_JUMP } from './MarioSprites';
 
 const DEFAULT_PROVIDERS = [
-  { id: 'gemini', name: 'Google Gemini (Recommended)', defaultModel: 'gemini-1.5-flash', consoleUrl: 'https://aistudio.google.com/app/apikey', keyHint: 'AIzaSy...' },
+  { id: 'gemini', name: 'Google Gemini (Recommended)', defaultModel: 'gemini-3.5-flash-lite', consoleUrl: 'https://aistudio.google.com/app/apikey', keyHint: 'AIzaSy...' },
   { id: 'groq', name: 'Groq', defaultModel: 'llama-3.3-70b-versatile', consoleUrl: 'https://console.groq.com/keys', keyHint: 'gsk_...' },
   { id: 'openrouter', name: 'OpenRouter', defaultModel: 'meta-llama/llama-3.3-70b-instruct', consoleUrl: 'https://openrouter.ai/keys', keyHint: 'sk-or-...' },
   { id: 'openai', name: 'OpenAI', defaultModel: 'gpt-4o-mini', consoleUrl: 'https://platform.openai.com/api-keys', keyHint: 'sk-...' },
@@ -21,7 +21,7 @@ const detectClientSide = (key) => {
   if (!key) return null;
   const k = key.trim();
   if (k.startsWith('AIzaSy') || k.startsWith('AIza')) {
-    return { provider: 'gemini', providerName: 'Google Gemini', defaultModel: 'gemini-1.5-flash' };
+    return { provider: 'gemini', providerName: 'Google Gemini', defaultModel: 'gemini-3.5-flash-lite' };
   }
   if (k.startsWith('gsk_')) {
     return { provider: 'groq', providerName: 'Groq', defaultModel: 'llama-3.3-70b-versatile' };
@@ -48,7 +48,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
     const savedProv = typeof window !== 'undefined' ? localStorage.getItem('causify_ai_provider') : null;
     const savedModel = typeof window !== 'undefined' ? localStorage.getItem('causify_ai_model') : null;
     if (savedKey) {
-      return { configured: true, providerName: savedProv || 'Google Gemini', model: savedModel || 'gemini-1.5-flash' };
+      return { configured: true, providerName: savedProv || 'Google Gemini', model: savedModel || 'gemini-3.5-flash-lite' };
     }
     return null;
   });
@@ -202,7 +202,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
     } catch (err) {
       console.warn('Backend saveAiKey not reachable, saved in browser:', err);
       const provName = chosen?.name || detected?.providerName || 'Google Gemini';
-      const modName = model.trim() || chosen?.defaultModel || 'gemini-1.5-flash';
+      const modName = model.trim() || chosen?.defaultModel || 'gemini-3.5-flash-lite';
       setActivated({ providerName: provName, model: modName });
       setCurrent({ configured: true, providerName: provName, model: modName });
       setEditing(false);
@@ -259,8 +259,6 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
           </div>
 
           <div className="ai-status-value">{activeCurrent.providerName || 'Connected'}</div>
-
-          {activeCurrent.model && <div className="ai-status-model">{activeCurrent.model}</div>}
         </div>
 
         <div className="ai-status-side">
@@ -297,7 +295,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
                 {activated?.providerName || 'AI Provider'} is Active!
               </div>
               <div style={{ fontSize: '0.72rem', color: 'var(--t3)', marginTop: '2px' }}>
-                {activated?.model ? `Model: ${activated.model} · ` : ''}Ready for code diagnosis &amp; auto-fixes.
+                Ready for automated code diagnosis &amp; fixes.
               </div>
             </div>
             <button className="aik-btn is-ghost" onClick={() => setStatus('idle')}>Done</button>
@@ -361,7 +359,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
                 className="aik-toggle"
                 onClick={() => setShowAdvanced((v) => !v)}
               >
-                {showAdvanced ? '▾ Less settings' : '▸ Provider & model settings'}
+                {showAdvanced ? '▾ Less options' : '▸ Choose provider'}
               </button>
               <span className={`aik-detected ${detected ? 'is-on' : ''}`}>
                 {detected?.providerName ? `◉ Detected: ${detected.providerName}` : (unrecognised ? 'Custom provider' : '')}
@@ -403,18 +401,6 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
                     />
                   </label>
                 )}
-
-                <label className="aik-field">
-                  <span className="aik-label">Model (Optional override)</span>
-                  <input
-                    type="text"
-                    className="aik-input is-plain"
-                    placeholder={modelPlaceholder}
-                    value={model}
-                    onChange={(e) => { setModel(e.target.value); clearError(); }}
-                    spellCheck={false}
-                  />
-                </label>
               </div>
             )}
 
@@ -438,8 +424,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
               1-UP · {activated?.providerName || 'AI'} READY
             </div>
             <div className="afx-slot-success-sub">
-              {activated?.model && <code className="afx-inline-code">{activated.model}</code>}
-              {' '}Starting the agent…
+              Starting the agent…
             </div>
           </div>
         </div>
@@ -454,8 +439,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
           </span>
         </div>
         <div className="rca2-keysetup-sub">
-          Verified and live{activated?.model ? <> on <code className="afx-inline-code">{activated.model}</code></> : null}.{' '}
-          Run your code again for full AI-powered diagnosis.
+          Verified and ready. Run your code again for full AI-powered diagnosis.
         </div>
         {!forceVisible && (
           <div className="rca2-keysetup-actions">
@@ -601,18 +585,6 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
                 />
               </div>
             )}
-
-            <div className="afx-slot-row">
-              <span className="afx-slot-label">Model</span>
-              <input
-                type="text"
-                className="afx-slot-input"
-                placeholder={modelPlaceholder}
-                value={model}
-                onChange={(e) => { setModel(e.target.value); clearError(); }}
-                spellCheck={false}
-              />
-            </div>
           </div>
         )}
        </div>
@@ -688,7 +660,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
           className="rca2-keysetup-toggle"
           onClick={() => setShowAdvanced((v) => !v)}
         >
-          {showAdvanced ? '▼' : '▶'} Provider &amp; Model Options
+          {showAdvanced ? '▼' : '▶'} Provider Options
           {detected?.providerName && !showAdvanced && (
             <span className="rca2-keysetup-detected">◉ Detected: {detected.providerName}</span>
           )}
@@ -733,19 +705,6 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
                 />
               </div>
             )}
-
-            <div className="rca2-keysetup-field">
-              <label className="rca2-keysetup-label" htmlFor="ai-model">Model</label>
-              <input
-                id="ai-model"
-                type="text"
-                className="rca2-keysetup-input"
-                placeholder={modelPlaceholder}
-                value={model}
-                onChange={(e) => { setModel(e.target.value); clearError(); }}
-                spellCheck={false}
-              />
-            </div>
           </>
         )}
       </div>
@@ -794,7 +753,7 @@ export const AiProviderChip = ({ onManage, refreshToken }) => {
       type="button"
       className={`rca2-provider-chip ${configured ? 'is-live' : ''}`}
       title={configured
-        ? `${status.providerName || 'AI provider'} · ${status.model || 'default model'} — click to change or remove`
+        ? `${status.providerName || 'AI provider'} — click to manage key`
         : 'Add an AI provider key'}
       onClick={(e) => {
         e.stopPropagation();

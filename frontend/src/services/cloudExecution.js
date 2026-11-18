@@ -223,19 +223,29 @@ Reply strictly with a JSON object in this exact schema:
   "status": "VERIFIED"
 }`;
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-      },
-    }),
-  });
+  // Model: gemini-3.5-flash-lite
+  const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-1.5-flash'];
+  let res = null;
+  for (const m of models) {
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+      if (res && res.ok) break;
+    } catch {
+      // try next fallback
+    }
+  }
 
-  if (!res.ok) {
-    throw new Error(`Gemini API returned ${res.status}`);
+  if (!res || !res.ok) {
+    throw new Error(`AI service returned ${res?.status || 'network error'}`);
   }
 
   const data = await res.json();

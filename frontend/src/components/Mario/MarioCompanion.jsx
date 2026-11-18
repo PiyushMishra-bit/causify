@@ -511,7 +511,7 @@ const MarioCompanion = () => {
                 className={`mario-provider ${aiStatus?.configured ? 'is-live' : ''}`}
                 onClick={() => setKeyPanel(true)}
                 title={aiStatus?.configured
-                  ? `${aiStatus.providerName || 'AI'}${aiStatus.model ? ` · ${aiStatus.model}` : ''} — click to change or remove the key`
+                  ? `${aiStatus.providerName || 'AI'} — click to manage key`
                   : 'No AI key yet — click to add one'}
               >
                 <span className="mario-provider-dot" />

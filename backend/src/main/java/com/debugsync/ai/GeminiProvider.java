@@ -37,7 +37,7 @@ public class GeminiProvider implements LlmProvider {
     @Override public String displayName() { return "Google Gemini"; }
     /* Flash rather than Pro: free-tier keys commonly have gemini-2.5-pro capped
      * at zero requests, which returns a 429 that reads like rate limiting. */
-    @Override public String defaultModel() { return "gemini-2.5-flash"; }
+    @Override public String defaultModel() { return "gemini-3.5-flash-lite"; }
     @Override public String consoleUrl() { return "https://aistudio.google.com/apikey"; }
     @Override public String keyHint() { return "AIza… or AQ.…"; }
 
