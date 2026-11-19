@@ -66,18 +66,18 @@ api.interceptors.response.use(
 
 /* ---- Session APIs ---- */
 
-export const createSession = async (name, username, password) => {
-  const response = await api.post('/session/create', { name, username, password });
+export const createSession = async (name, username, password = '') => {
+  const response = await api.post('/session/create', { name, username, password: password || '' });
   return response.data;
 };
 
 /* Knock, wait, then join.
  *
- * The password alone no longer opens the door — it earns a place in the queue.
- * knockSession returns a requestId and nothing else; joinSession will not hand
+ * Link sharing replaces passwords: the owner chooses who to admit.
+ * knockSession returns a requestId; joinSession will not hand
  * back files or a token until that request has been admitted by the owner. */
-export const knockSession = async (id, password, username) => {
-  const response = await api.post('/session/knock', { id, password, username });
+export const knockSession = async (id, password = '', username = 'Collaborator') => {
+  const response = await api.post('/session/knock', { id, password: password || '', username: username || 'Collaborator' });
   return response.data;
 };
 
@@ -92,8 +92,8 @@ export const cancelKnock = async (id, requestId) => {
   return response.data;
 };
 
-export const joinSession = async (id, password, username, requestId) => {
-  const response = await api.post('/session/join', { id, password, username, requestId });
+export const joinSession = async (id, password = '', username = 'Collaborator', requestId = '') => {
+  const response = await api.post('/session/join', { id, password: password || '', username: username || 'Collaborator', requestId });
   return response.data;
 };
 

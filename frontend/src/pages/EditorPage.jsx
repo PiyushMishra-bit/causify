@@ -22,6 +22,7 @@ import MarioCompanion from '../components/Mario/MarioCompanion';
 import { PixelSprite } from '../components/common/pixelArt';
 import { AGENT_PAL, AGENT_IDLE } from '../components/Mario/sprites';
 import { initials } from '../utils/initials';
+import { buildJoinLink } from '../services/backendHost';
 
 /* ── Language Icon Component ── */
 const LanguageIcon = ({ filename, size = 20 }) => {
@@ -355,6 +356,20 @@ const EditorPage = () => {
   const fileActivity = useEditorStore((s) => s.fileActivity);
   const currentUser = useEditorStore((s) => s.currentUser);
   const userRole = useEditorStore((s) => s.userRole);
+  const joinCode = useEditorStore((s) => s.joinCode);
+
+  const [linkCopied, setLinkCopied] = useState(false);
+  const linkTimerRef = useRef(null);
+
+  const handleCopyInviteLink = () => {
+    const code = joinCode || sessionId;
+    if (!code) return;
+    const link = buildJoinLink(code);
+    navigator.clipboard.writeText(link);
+    setLinkCopied(true);
+    clearTimeout(linkTimerRef.current);
+    linkTimerRef.current = setTimeout(() => setLinkCopied(false), 2000);
+  };
 
   const runCode = useEditorStore((s) => s.runCode);
   const marioOpen = useEditorStore((s) => s.marioOpen);
@@ -952,17 +967,49 @@ const EditorPage = () => {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             {sessionId && (
-              /* Who is in the room, and only that. Copying the invitation lives
-                 in the sidebar under the OWNER/COLLAB badge, where someone goes
-                 when they are thinking about who else should be here — so the
-                 header is presence, nothing else. */
-              <div
-                style={{
-                  display: 'flex', alignItems: 'center', padding: '0 4px', height: '26px',
-                  userSelect: 'none',
-                  opacity: 0.85,
-                }}
-              >
+              <>
+                <button
+                  type="button"
+                  onClick={handleCopyInviteLink}
+                  title="Copy session invite link to share with others"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '3px 9px',
+                    height: '24px',
+                    fontSize: '11px',
+                    fontFamily: 'monospace',
+                    fontWeight: 600,
+                    letterSpacing: '0.04em',
+                    border: '1px solid var(--border-subtle, #27272a)',
+                    borderRadius: '4px',
+                    background: linkCopied ? 'rgba(34, 197, 94, 0.15)' : 'var(--bg-card, #121214)',
+                    color: linkCopied ? '#22c55e' : 'var(--text-secondary, #a1a1aa)',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    {linkCopied ? (
+                      <polyline points="20 6 9 17 4 12" />
+                    ) : (
+                      <>
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                      </>
+                    )}
+                  </svg>
+                  <span>{linkCopied ? 'COPIED LINK' : 'SHARE LINK'}</span>
+                </button>
+
+                <div
+                  style={{
+                    display: 'flex', alignItems: 'center', padding: '0 4px', height: '26px',
+                    userSelect: 'none',
+                    opacity: 0.85,
+                  }}
+                >
                 <span className="hdr-thread">
                   <span
                     className="hdr-av is-me"
@@ -992,7 +1039,8 @@ const EditorPage = () => {
                   )}
                 </span>
               </div>
-            )}
+            </>
+          )}
 
             {/* Screen recording used to sit here. It moved up to the app header
                 beside the project name: recording is about the whole window,

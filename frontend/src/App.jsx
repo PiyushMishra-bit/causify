@@ -18,6 +18,7 @@ import { saveFile, getSession, touchSession, leaveSession } from './services/api
 import { setOrigin, resetOrigin, buildJoinCode, clearSessionToken, getSessionToken, isRemoteHost } from './services/backendHost';
 import { publishSession } from './services/rendezvous';
 import MigrateWorkspaceModal from './components/Editor/MigrateWorkspaceModal';
+import JoinSessionModal from './components/Session/JoinSessionModal';
 import causifyLogo from './assets/causify-mark.png';
 
 // Module-level so React StrictMode's double-mount can't run the bootstrap twice
@@ -31,14 +32,25 @@ const App = () => {
   const setTerminalActiveTab = useEditorStore((s) => s.setTerminalActiveTab);
   const followToast = useEditorStore((s) => s.followToast);
   const reconnectedRef = useRef(false);
-  // Gate the WebSocket reconnect until the session-bootstrap below has decided
-  // the final sessionId (verified-existing vs freshly-recreated), so we never
-  // connect to a stale id.
   const [bootstrapDone, setBootstrapDone] = useState(false);
-
-  // Set when launch finds a workspace whose files live only inside the app —
-  // { fileCount, name } — which prompts the one-time move to a real folder.
   const [legacyWorkspace, setLegacyWorkspace] = useState(null);
+  const [invitedJoinCode, setInvitedJoinCode] = useState(null);
+
+  // Check for direct session invite link (?join=... or ?session=...)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('join') || params.get('session');
+      if (code) {
+        const currentSid = useEditorStore.getState().sessionId;
+        if (!currentSid || !code.startsWith(currentSid)) {
+          setInvitedJoinCode(code);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   /**
    * Move a pre-local-mode workspace onto disk.
@@ -529,6 +541,13 @@ const App = () => {
       <NotificationSystem />
       <CodeShotModal />
       <AiSettingsModal />
+
+      {invitedJoinCode && (
+        <JoinSessionModal
+          targetCode={invitedJoinCode}
+          onClose={() => setInvitedJoinCode(null)}
+        />
+      )}
 
       {/* One-time prompt to move a pre-local-mode workspace onto disk. */}
       {legacyWorkspace && (

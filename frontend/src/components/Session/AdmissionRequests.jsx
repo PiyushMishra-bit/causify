@@ -85,7 +85,7 @@ const AdmissionRequests = () => {
             Deny
           </button>
           <button className="adm-btn is-yes" onClick={() => decide(req.requestId, 'admit')}>
-            Let in
+            Allow
           </button>
         </div>
       ))}

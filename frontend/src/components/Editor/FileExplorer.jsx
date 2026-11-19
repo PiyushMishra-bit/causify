@@ -7,7 +7,7 @@ import useEditorStore from '../../store/useEditorStore';
 import { createSession, joinSession, knockSession, getAdmissionStatus, cancelKnock, leaveSession, uploadProject, saveFile, deleteFile, gitStatus } from '../../services/api';
 import { connectWebSocket, sendCodeChange, sendFileDelete, sendProjectSync, sendFileLock } from '../../services/socket';
 import { buildCollabCallbacks } from '../../services/collabCallbacks';
-import { setOrigin, resetOrigin, buildJoinCode, parseJoinCode, getOrigin, setSessionToken, clearSessionToken } from '../../services/backendHost';
+import { setOrigin, resetOrigin, buildJoinCode, buildJoinLink, parseJoinCode, getOrigin, setSessionToken, clearSessionToken } from '../../services/backendHost';
 import { publishSession, resolveSession } from '../../services/rendezvous';
 import { detectProject } from '../../services/devserver';
 import { isBinaryAssetPath, isSkippedAssetPath } from '../../utils/binaryAssets';
@@ -140,10 +140,11 @@ const ActionButton = ({ onClick, title, children }) => {
  */
 const ShareStrip = ({ code, state, error, stale, onDismissStale }) => {
   const [copied, setCopied] = useState(false);
+  const inviteLink = buildJoinLink(code);
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(inviteLink);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
       // Copying is the act of re-sharing, so the warning has served its purpose.
@@ -155,10 +156,10 @@ const ShareStrip = ({ code, state, error, stale, onDismissStale }) => {
 
   const status = {
     starting: { text: 'Opening internet access…', color: 'var(--t3)' },
-    on: { text: 'Anyone with this code can join, from anywhere', color: 'var(--mint, #4ADE80)' },
+    on: { text: 'Send this link to collaborators. When they click it, you can allow them in.', color: 'var(--mint, #4ADE80)' },
     error: { text: error || 'Internet access unavailable — this network only', color: 'var(--amber, #FBBF24)' },
-    off: { text: 'This network only', color: 'var(--t3)' },
-  }[state] || { text: '', color: 'var(--t3)' };
+    off: { text: 'Send this link to collaborators. When they click it, you can allow them in.', color: 'var(--t3)' },
+  }[state] || { text: 'Send this link to collaborators. When they click it, you can allow them in.', color: 'var(--t3)' };
 
   return (
     <div style={{
@@ -179,7 +180,7 @@ const ShareStrip = ({ code, state, error, stale, onDismissStale }) => {
         color: stale ? 'var(--amber, #FBBF24)' : 'var(--t3)',
         fontWeight: 600,
       }}>
-        {stale ? 'YOUR INVITE LINK CHANGED — SEND THIS' : 'SHARE THIS CODE'}
+        {stale ? 'YOUR INVITE LINK CHANGED — SEND THIS' : 'SHARE INVITE LINK'}
       </div>
 
       {stale && (
@@ -197,31 +198,32 @@ const ShareStrip = ({ code, state, error, stale, onDismissStale }) => {
         <code style={{
           flex: 1,
           minWidth: 0,
-          fontSize: '0.68rem',
+          fontSize: '0.66rem',
           fontFamily: 'var(--font-mono, monospace)',
           color: 'var(--t1, #FFF)',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
-        }} title={code}>
-          {code}
+        }} title={inviteLink}>
+          {inviteLink}
         </code>
         <button
           onClick={copy}
-          title="Copy the join code"
+          title="Copy the invite link"
           style={{
             background: copied ? 'rgba(74,222,128,0.15)' : 'rgba(255,255,255,0.06)',
-            border: '1px solid var(--line)',
+            border: `1px solid ${copied ? 'var(--mint, #4ADE80)' : 'var(--line)'}`,
             borderRadius: '4px',
             color: copied ? 'var(--mint, #4ADE80)' : 'var(--t2, #CCC)',
             cursor: 'pointer',
             fontSize: '0.6rem',
+            fontWeight: 700,
             padding: '4px 8px',
             flexShrink: 0,
             transition: 'all 0.12s ease',
           }}
         >
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? 'Copied Link!' : 'Copy Link'}
         </button>
       </div>
 
@@ -391,7 +393,8 @@ const FileExplorer = ({ onToggle }) => {
   const copyJoinCode = () => {
     const code = joinCode || sessionId;
     if (!code) return;
-    navigator.clipboard.writeText(code);
+    const link = buildJoinLink(code);
+    navigator.clipboard.writeText(link);
     setCodeCopied(true);
     clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setCodeCopied(false), 2000);
@@ -581,7 +584,7 @@ const FileExplorer = ({ onToggle }) => {
         }
       }
 
-      const session = await createSession(projName, username, password || '0000');
+      const session = await createSession(projName, username, '');
       // Remembered so a restored workspace can re-create its session
       // under the same identity after the window is closed and reopened.
       try { localStorage.setItem('causify-last-username', username); } catch { /* best effort */ }
@@ -641,7 +644,7 @@ const FileExplorer = ({ onToggle }) => {
       else if (parsedOrigin) setOrigin(parsedOrigin);
       else resetOrigin();
 
-      const knock = await knockSession(parsedId, joinPwd, joinUsername);
+      const knock = await knockSession(parsedId, '', joinUsername);
       admittingRef.current = false;
       setWaiting({ sessionId: parsedId, requestId: knock.requestId, since: Date.now() });
     } catch (err) {
@@ -660,7 +663,7 @@ const FileExplorer = ({ onToggle }) => {
     setIsLoading(true);
     setErrorMsg('');
     try {
-      const session = await joinSession(parsedId, joinPwd, joinUsername, requestId);
+      const session = await joinSession(parsedId, '', joinUsername, requestId);
       try { localStorage.setItem('causify-last-username', joinUsername); } catch { /* best effort */ }
 
       /* ── Rejoining the session you are already in ──
@@ -2261,11 +2264,7 @@ const FileExplorer = ({ onToggle }) => {
                   <label style={labelStyle}>Project name</label>
                   <input style={inputStyle} value={projName} onChange={e => setProjName(e.target.value)} />
                 </div>
-                <div>
-                  <label style={labelStyle}>Password</label>
-                  <input style={inputStyle} type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="0000" />
-                </div>
-                <button style={btnStyle(true)} onClick={() => handleCreate()}>{isLoading ? 'Initializing…' : 'Create & Start'}</button>
+                <button style={btnStyle(true)} onClick={() => handleCreate()}>{isLoading ? 'Initializing…' : 'Start Session & Get Link'}</button>
                 <button style={backBtnStyle} onClick={() => setPanel(null)}>← Back</button>
               </div>
             )}
@@ -2277,12 +2276,8 @@ const FileExplorer = ({ onToggle }) => {
                   <input style={inputStyle} value={joinUsername} onChange={e => setJoinUsername(e.target.value)} placeholder="Enter your name" />
                 </div>
                 <div>
-                  <label style={labelStyle}>Session code</label>
-                  <input style={inputStyle} value={joinId} onChange={e => setJoinId(e.target.value)} placeholder="Paste the code you were sent" />
-                </div>
-                <div>
-                  <label style={labelStyle}>Password</label>
-                  <input style={inputStyle} type="password" value={joinPwd} onChange={e => setJoinPwd(e.target.value)} />
+                  <label style={labelStyle}>Invite link or code</label>
+                  <input style={inputStyle} value={joinId} onChange={e => setJoinId(e.target.value)} placeholder="Paste invite link or session ID" />
                 </div>
                 <button style={btnStyle(true)} onClick={handleJoin}>{isLoading ? 'Asking…' : 'Ask to join'}</button>
                 <button style={backBtnStyle} onClick={() => setPanel(null)}>← Back</button>
@@ -2822,7 +2817,7 @@ const FileExplorer = ({ onToggle }) => {
               {sessionId && (
                 <button
                   onClick={copyJoinCode}
-                  title={codeCopied ? 'Copied' : `Copy the invitation — ${joinCode || sessionId}`}
+                  title={codeCopied ? 'Link Copied!' : 'Copy the invite link'}
                   style={{
                     background: 'transparent',
                     border: 'none',
@@ -2850,12 +2845,12 @@ const FileExplorer = ({ onToggle }) => {
                     </svg>
                   ) : (
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-                      <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                     </svg>
                   )}
                   <span style={{ textDecoration: 'underline' }}>
-                    {codeCopied ? 'COPIED' : 'COPY SESSION CODE'}
+                    {codeCopied ? 'LINK COPIED' : 'COPY INVITE LINK'}
                   </span>
                 </button>
               )}

@@ -92,6 +92,9 @@ public class SessionController {
         String name = body.getOrDefault("name", "Debug Session");
         String username = body.getOrDefault("username", "Owner");
         String password = body.get("password");
+        if (password != null && password.isBlank()) {
+            password = null;
+        }
 
         String userId = UUID.randomUUID().toString().substring(0, 8);
 
@@ -138,7 +141,7 @@ public class SessionController {
             return ResponseEntity.status(404).body(Map.of("message", "Session not found"));
         }
         Session session = sessionOpt.get();
-        if (session.getPassword() != null && !session.getPassword().equals(password)) {
+        if (session.getPassword() != null && !session.getPassword().isBlank() && !session.getPassword().equals(password)) {
             return ResponseEntity.status(401).body(Map.of("message", "Invalid password"));
         }
 
@@ -201,7 +204,7 @@ public class SessionController {
         }
 
         Session session = sessionOpt.get();
-        if (session.getPassword() != null && !session.getPassword().equals(password)) {
+        if (session.getPassword() != null && !session.getPassword().isBlank() && !session.getPassword().equals(password)) {
             return ResponseEntity.status(401).body(Map.of("message", "Invalid password"));
         }
 

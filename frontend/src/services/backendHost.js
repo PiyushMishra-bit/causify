@@ -180,12 +180,40 @@ export function buildJoinCode(sessionId, fullOrigin) {
 }
 
 /**
- * Split a pasted code into { sessionId, origin }.
+ * Build the full clickable link to send to collaborators.
+ */
+export function buildJoinLink(codeOrSessionId) {
+  if (!codeOrSessionId) return '';
+  const raw = String(codeOrSessionId).trim();
+  if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+  const origin = typeof window !== 'undefined' && window.location?.origin
+    ? window.location.origin
+    : 'https://causifyai.vercel.app';
+  return `${origin}/?join=${encodeURIComponent(raw)}`;
+}
+
+/**
+ * Split a pasted code or link into { sessionId, origin }.
  * `origin` is null when the code carries no host, meaning "leave the current
  * origin alone" — which is what preserves the old same-machine behaviour.
  */
 export function parseJoinCode(code) {
-  const raw = String(code || '').trim();
+  let raw = String(code || '').trim();
+  if (!raw) return { sessionId: '', origin: null };
+
+  // Handle full URL pasted into join input (e.g. https://causifyai.vercel.app/?join=xyz)
+  try {
+    if (raw.includes('?join=') || raw.includes('&join=')) {
+      const match = raw.match(/[?&]join=([^&#\s]+)/);
+      if (match) raw = decodeURIComponent(match[1]).trim();
+    } else if (raw.includes('?session=') || raw.includes('&session=')) {
+      const match = raw.match(/[?&]session=([^&#\s]+)/);
+      if (match) raw = decodeURIComponent(match[1]).trim();
+    }
+  } catch {
+    // ignore
+  }
+
   const at = raw.lastIndexOf('@');
   if (at === -1) return { sessionId: raw, origin: null };
   return {
