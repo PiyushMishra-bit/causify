@@ -17,6 +17,7 @@
 import useEditorStore from '../store/useEditorStore';
 import { getSessionFiles, uploadProject } from './api';
 import { disconnectWebSocket } from './socket';
+import { replaceFileText, isCollabActive } from './collabDoc';
 
 /* Sessions whose server copy has already been refreshed from disk this launch.
  * The STOMP client calls onConnect again on every automatic reconnect, and a
@@ -81,7 +82,11 @@ export const buildCollabCallbacks = ({ sessionId, onConnected }) => ({
   onCodeChange: (d) => {
     const currentU = useEditorStore.getState().currentUser;
     const isOwnChange = d.userId === currentU?.id;
-    useEditorStore.getState().updateRemoteFile(d.path, d.code, isOwnChange ? null : d.userId);
+    if (isOwnChange) return;
+    if (isCollabActive()) {
+      replaceFileText(d.path, d.code);
+    }
+    useEditorStore.getState().updateRemoteFile(d.path, d.code, d.userId);
   },
 
   onUsersChange: (d) => useEditorStore.getState().setConnectedUsers(d.users || []),

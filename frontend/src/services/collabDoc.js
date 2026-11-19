@@ -33,16 +33,25 @@ let doc = null;
 let sessionId = null;
 let userId = null;
 let sendFn = null;                 // (message) => void — publishes over STOMP
+let msgSeq = 0;                    // monotonic counter for unique event tracking
 const seededPaths = new Set();     // paths we've already tried to seed this session
-/* Whether a peer has actually handed us their state since we joined.
- * Seeding used to wait a flat 700ms and then assume the answer had arrived —
- * a guess, not a fact. When the sync landed later than that, this client
- * inserted its own copy of a file the host had already put in the document,
- * and Yjs merged the two insertions exactly as it should: one file, twice. */
+const processedMsgIds = new Set(); // deduplication cache for incoming websocket events
+const MAX_PROCESSED_IDS = 1000;
 let syncReceived = false;
 const persistTimers = {};          // { [path]: timeoutId } — debounced backend saves
 
 const textKey = (path) => `file:${path}`;
+
+function isDuplicateMessage(msgId) {
+  if (!msgId) return false;
+  if (processedMsgIds.has(msgId)) return true;
+  processedMsgIds.add(msgId);
+  if (processedMsgIds.size > MAX_PROCESSED_IDS) {
+    const first = processedMsgIds.values().next().value;
+    processedMsgIds.delete(first);
+  }
+  return false;
+}
 
 /* ── base64 <-> Uint8Array (Yjs updates are binary) ── */
 const toB64 = (u8) => {
@@ -77,19 +86,16 @@ export function initCollab(sid, uid, send) {
   sessionId = sid;
   userId = uid;
   sendFn = send;
+  msgSeq = 0;
 
-  // Outgoing: broadcast every LOCAL change as an incremental update.
-  // Updates we applied from the network carry origin.remote — never re-broadcast those.
-  //
-  // `bulk` travels with the message because the receiver cannot infer it. A
-  // seeded file is one update carrying an entire file, and it is indistinguish-
-  // able on the wire from somebody having typed that file. Without the flag the
-  // seeder is recorded as the author of every line in it.
+  // Outgoing: broadcast every LOCAL change as an incremental update with unique msgId
   doc.on('update', (update, origin) => {
     if (origin && origin.remote) return;
     if (!sendFn) return;
+    const msgId = `${userId}-${Date.now()}-${++msgSeq}`;
     sendFn({
       kind: 'update',
+      msgId,
       senderId: userId,
       payload: toB64(update),
       bulk: Boolean(origin && (origin.bulk || origin.seed)),
@@ -101,8 +107,34 @@ export function initCollab(sid, uid, send) {
 
   useEditorStore.setState({ collabReady: true });
 
+  // If we are the session owner, pre-seed any files already in store so
+  // the Y.Doc has the full project state before anyone joins.
+  const state = useEditorStore.getState();
+  if (state.userRole === 'owner' && state.files && Object.keys(state.files).length > 0) {
+    seedInitialFiles(state.files);
+  }
+
   // Ask peers for the current document state.
-  sendFn({ kind: 'sync-request', senderId: userId });
+  sendFn({ kind: 'sync-request', msgId: `${userId}-${Date.now()}-0`, senderId: userId });
+}
+
+/** Pre-seed initial files into the CRDT document (owner only). */
+export function seedInitialFiles(files) {
+  if (!doc || !files) return;
+  const entries = Array.isArray(files)
+    ? files.map((f) => [f.path, f.content])
+    : Object.entries(files);
+
+  doc.transact(() => {
+    entries.forEach(([path, content]) => {
+      if (!path || typeof content !== 'string') return;
+      const ytext = getFileText(path);
+      if (ytext && ytext.length === 0 && content.length > 0) {
+        ytext.insert(0, content);
+      }
+      seededPaths.add(path);
+    });
+  }, { seed: true, bulk: true });
 }
 
 /** Tear everything down (on disconnect / session leave). */
@@ -110,6 +142,7 @@ export function destroyCollab() {
   Object.values(persistTimers).forEach(clearTimeout);
   for (const k in persistTimers) delete persistTimers[k];
   seededPaths.clear();
+  processedMsgIds.clear();
   syncReceived = false;
   if (doc) {
     try { doc.off('afterTransaction', handleAfterTransaction); } catch (e) { /* ignore */ }
@@ -276,11 +309,16 @@ function handleAfterTransaction(transaction) {
 export function handleYjsMessage(msg) {
   if (!doc || !msg) return;
   if (msg.senderId && msg.senderId === userId) return; // our own echo
+  if (msg.msgId && isDuplicateMessage(msg.msgId)) return; // duplicate event already processed
 
   switch (msg.kind) {
     case 'update':
     case 'sync-state': {
       if (!msg.payload) return;
+      // If targeted to a specific peer and it's not us, ignore
+      if (msg.kind === 'sync-state' && msg.targetId && msg.targetId !== userId) {
+        return;
+      }
       /* Arriving is not authoring.
        *
        * `sync-state` is the entire project handed to somebody who has just
@@ -295,9 +333,25 @@ export function handleYjsMessage(msg) {
       break;
     }
     case 'sync-request': {
-      // A peer just joined — hand them our full current state.
-      const state = Y.encodeStateAsUpdate(doc);
-      sendFn?.({ kind: 'sync-state', senderId: userId, payload: toB64(state) });
+      // Only one designated peer should reply to prevent sync storms:
+      // 1. The owner if online, OR
+      // 2. The peer with the lowest userId if owner is not online.
+      const state = useEditorStore.getState();
+      const isOwner = state.userRole === 'owner';
+      const users = (state.connectedUsers || []).map((u) => u.id).filter(Boolean);
+      const isLowest = users.length === 0 || users.sort()[0] === userId;
+
+      if (isOwner || isLowest) {
+        const stateUpdate = Y.encodeStateAsUpdate(doc);
+        const msgId = `${userId}-${Date.now()}-${++msgSeq}`;
+        sendFn?.({
+          kind: 'sync-state',
+          msgId,
+          senderId: userId,
+          targetId: msg.senderId,
+          payload: toB64(stateUpdate),
+        });
+      }
       break;
     }
     default:
@@ -311,48 +365,80 @@ export function handleYjsMessage(msg) {
 
 /**
  * If a file's Y.Text is still empty after the join sync, seed it from
- * the backend content already loaded into the store. Whoever opens the
- * file first seeds it; later joiners get it via sync and skip seeding.
+ * the backend content already loaded into the store.
+ * The session owner seeds initial files. Collaborators joining an existing
+ * session must NEVER seed on mount; they must wait for sync from the host.
  */
 export function maybeSeed(path) {
   if (!doc || !path || seededPaths.has(path)) return;
   const ytext = getFileText(path);
-  if (!ytext || ytext.length > 0) { seededPaths.add(path); return; }
+  if (!ytext) return;
+  if (ytext.length > 0) {
+    seededPaths.add(path);
+    return;
+  }
 
   const state = useEditorStore.getState();
   const content = (state.files && state.files[path]) || '';
   if (!content) return; // nothing to seed with
 
   const doSeed = () => {
-    if (ytext.length > 0) { seededPaths.add(path); return; } // sync beat us to it
+    if (!doc) return;
+    if (ytext.length > 0 || seededPaths.has(path)) {
+      seededPaths.add(path);
+      return;
+    }
     seededPaths.add(path);
-    doc.transact(() => { ytext.insert(0, content); }, { seed: true });
+    doc.transact(() => {
+      // Strictly verify length is 0 inside transaction to prevent concatenation
+      if (ytext.length === 0) {
+        ytext.insert(0, content);
+      }
+    }, { seed: true });
   };
 
-  const others = (state.connectedUsers || []).length;
-  if (others <= 1) {
-    doSeed(); // we're effectively alone — safe to seed immediately (no flash)
-    return;
+  const isOwner = state.userRole === 'owner';
+
+  // Only the session owner who created/hosts the session can seed immediately if alone
+  if (isOwner) {
+    const others = (state.connectedUsers || []).filter((u) => u.id !== state.currentUser?.id).length;
+    if (others === 0) {
+      doSeed();
+      return;
+    }
   }
 
-  /* Somebody else is here, so this document may already hold the file. Wait for
-   * the fact rather than for a duration: poll until a peer's state has actually
-   * merged, then seed only if the text is still empty afterwards.
-   *
-   * The owner goes first. If two clients both hold the file and both find the
-   * document empty, both would seed and the merge would double it again — so
-   * the host claims the right to seed, and everyone else allows an extra beat
-   * for that to land. A tie is impossible when only one player may move first.
-   */
-  const isOwner = state.userRole === 'owner';
-  const graceMs = isOwner ? 0 : 1500;
+  // Collaborators and multi-user sessions MUST wait for the sync handshake.
+  // Collaborators joining an existing room must never insert until host sync finishes.
   const deadline = Date.now() + 8000;
+  const graceMs = isOwner ? 200 : 2500;
 
   const attempt = () => {
-    if (ytext.length > 0) { seededPaths.add(path); return; }   // someone got there
-    if (syncReceived) { setTimeout(doSeed, graceMs); return; } // we know it is empty
-    if (Date.now() > deadline) { doSeed(); return; }           // no peer ever answered
-    setTimeout(attempt, 250);
+    if (!doc) return;
+    if (ytext.length > 0) {
+      seededPaths.add(path);
+      return;
+    }
+    if (syncReceived) {
+      // Sync received from peer. Check after graceMs if it really is still empty.
+      setTimeout(() => {
+        if (!doc) return;
+        if (ytext.length === 0 && isOwner) {
+          doSeed();
+        } else {
+          seededPaths.add(path);
+        }
+      }, graceMs);
+      return;
+    }
+    if (Date.now() > deadline) {
+      // No peer answered within 8s; only owner seeds
+      if (isOwner && ytext.length === 0) {
+        doSeed();
+      }
+      return;
+    }
+    setTimeout(attempt, 200);
   };
   attempt();
 }
@@ -426,7 +512,20 @@ export function createBinding(ytext, model, monaco, { path, onLocalChange, onRem
     // Our own local edits are already in the model — skip re-applying them.
     if (transaction.origin === bindingOrigin) return;
 
+    const isBulk = Boolean(transaction.origin && (transaction.origin.bulk || transaction.origin.seed));
+
     asRemoteApply(() => {
+      // If it's a bulk update (like sync-state or file seed/replace),
+      // set the model directly so we never append/prepend onto existing text.
+      if (isBulk) {
+        const fullText = ytext.toString();
+        if (model.getValue() !== fullText) {
+          model.setValue(fullText);
+        }
+        return;
+      }
+
+      // Incremental character-level deltas for live typing
       let index = 0;
       event.delta.forEach((op) => {
         if (op.retain != null) {
@@ -448,6 +547,12 @@ export function createBinding(ytext, model, monaco, { path, onLocalChange, onRem
           }]);
         }
       });
+
+      // Verification: ensure model text matches ytext exactly
+      const currentDocText = ytext.toString();
+      if (model.getValue() !== currentDocText) {
+        model.setValue(currentDocText);
+      }
     });
 
     const text = ytext.toString();
@@ -460,22 +565,10 @@ export function createBinding(ytext, model, monaco, { path, onLocalChange, onRem
        tags the transaction; this is where that tag has to be honoured. */
     const seed = Boolean(transaction.origin && transaction.origin.seed);
 
-    /* The same distinction, for content arriving from a PEER.
-     *
-     * `seed` above covers this client pushing a file into the shared document.
-     * The other half is receiving one: the sync handshake, or a peer's own seed
-     * relayed to us. Both are already tagged `bulk` on the incoming
-     * transaction — handleAfterTransaction reads it and suppresses attribution
-     * for every file that is not open.
-     *
-     * The open file took the other road and the flag was simply dropped here,
-     * so the ONE file the user happened to be looking at got the whole of its
-     * arriving contents recorded as the sender's work. That is why a checkpoint
-     * taken after nothing more than an upload credited whoever opened a file
-     * with authoring every line in it. */
+    /* The same distinction, for content arriving from a PEER. */
     const bulk = Boolean(transaction.origin && transaction.origin.bulk);
     if (remoteUid) onRemoteChange?.(path, text, remoteUid, bulk);
-    else onLocalChange?.(path, text, { seed });
+    else onLocalChange?.(path, text, { seed, fromCollab: true });
   };
   ytext.observe(yObserver);
 
@@ -488,11 +581,13 @@ export function createBinding(ytext, model, monaco, { path, onLocalChange, onRem
       // Apply highest offset first so earlier offsets stay valid.
       const changes = [...e.changes].sort((a, b) => b.rangeOffset - a.rangeOffset);
       changes.forEach((c) => {
-        if (c.rangeLength > 0) ytext.delete(c.rangeOffset, c.rangeLength);
-        if (c.text) ytext.insert(c.rangeOffset, c.text);
+        const safeOffset = Math.min(c.rangeOffset, ytext.length);
+        const safeLength = Math.min(c.rangeLength, Math.max(0, ytext.length - safeOffset));
+        if (safeLength > 0) ytext.delete(safeOffset, safeLength);
+        if (c.text) ytext.insert(safeOffset, c.text);
       });
     }, bindingOrigin);
-    onLocalChange?.(path, model.getValue());
+    onLocalChange?.(path, model.getValue(), { fromCollab: true });
   });
 
   return {

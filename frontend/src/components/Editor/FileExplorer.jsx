@@ -10,6 +10,7 @@ import { buildCollabCallbacks } from '../../services/collabCallbacks';
 import { setOrigin, resetOrigin, buildJoinCode, buildJoinLink, parseJoinCode, getOrigin, setSessionToken, clearSessionToken } from '../../services/backendHost';
 import { publishSession, resolveSession } from '../../services/rendezvous';
 import { detectProject } from '../../services/devserver';
+import { seedInitialFiles } from '../../services/collabDoc';
 import { isBinaryAssetPath, isSkippedAssetPath } from '../../utils/binaryAssets';
 import { decorationFor, parseGitStatus } from '../../utils/gitStatusMap';
 import MarioLoader from '../common/MarioLoader';
@@ -602,6 +603,9 @@ const FileExplorer = ({ onToggle }) => {
       // tree is already correct. Replacing it would drop the disk connection.
       if (!workspaceRoot) setProject(filesToShare);
       initSocket(session.id, session.user);
+      if (filesToShare.length > 0) {
+        seedInitialFiles(filesToShare);
+      }
       setPanel(null);
       return session.id;
     } catch (err) {
@@ -800,6 +804,7 @@ const FileExplorer = ({ onToggle }) => {
             uploadProject(sessionId, projectFiles)
               .then(() => {
                 setProject(projectFiles);
+                seedInitialFiles(projectFiles);
                 // Tell everyone else the file list changed. Without this the
                 // upload is invisible to them — it goes over REST, so no edit
                 // events are produced and they keep waiting for files that

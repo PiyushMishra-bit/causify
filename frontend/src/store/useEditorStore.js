@@ -1635,7 +1635,7 @@ const useEditorStore = create(persist((set, get) => ({
    *   like it had been typed, line by line, by whoever opened it first. */
   setCode: (code, opts = {}) => {
     const attribute = opts.attribute !== false;
-    const { activePath, language, isReplaying, files, currentUser } = get();
+    const { activePath, language, isReplaying, files, currentUser, sessionId } = get();
     if (isReplaying || !activePath) return;
 
     /* The read-only editor stops typing, but not every write comes from a
@@ -1670,6 +1670,12 @@ const useEditorStore = create(persist((set, get) => ({
       autoFixState: 'idle',
       causalityGraph: parseExecutionGraph(code, language)
     }));
+
+    // If change originated programmatically (not from CRDT delta / typing echo)
+    // and live collab is active, synchronize CRDT document so all peers receive it.
+    if (sessionId && opts.fromCollab !== true) {
+      replaceFileText(activePath, code);
+    }
   },
 
   setCollisionWarning: (warning) => set({ collisionWarning: warning }),
@@ -2777,6 +2783,7 @@ const useEditorStore = create(persist((set, get) => ({
 
       // Broadcast the restored code to all collaborators
       if (sessionId && currentUser && activePath) {
+        replaceFileText(activePath, snap.code);
         sendCodeChange(sessionId, currentUser.id, activePath, snap.code);
       }
     }
@@ -3419,6 +3426,7 @@ const useEditorStore = create(persist((set, get) => ({
 
     // Broadcast the revert to all collaborators
     if (sessionId && currentUser) {
+      replaceFileText(changedPath, oldContent);
       sendCodeChange(sessionId, currentUser.id, changedPath, oldContent);
       sendRevert(sessionId, currentUser.id, changedPath, currentUser.username, changedBy);
     }

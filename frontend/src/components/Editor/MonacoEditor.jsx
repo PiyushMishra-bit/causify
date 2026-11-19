@@ -762,7 +762,7 @@ const MonacoEditor = () => {
       onLocalChange: (p, text, meta) => {
         // A seed is content arriving, not content written. It still belongs in
         // the store and on disk — it just has no author.
-        useEditorStore.getState().setCode(text, { attribute: !meta?.seed });
+        useEditorStore.getState().setCode(text, { attribute: !meta?.seed, fromCollab: true });
         schedulePersist(p, text);
       },
       /* `bulk` has to be forwarded, not dropped. It marks content that ARRIVED
@@ -774,13 +774,9 @@ const MonacoEditor = () => {
       },
     });
 
-    // Mirror the freshly-bound Y.Text into the store so the controlled
-    // <Editor value> matches the model and never fights the binding. maybeSeed
-    // (above) already captured files[activePath], so if this is momentarily
-    // empty for a joiner, the deferred seed / incoming sync will refill it.
-    /* Mirroring the just-bound document into the store. Nobody typed this, so
-       it must not be recorded as anyone's work. */
-    useEditorStore.getState().setCode(ytext.toString(), { attribute: false });
+    // Mirror the freshly-bound Y.Text into the store so the store
+    // matches the CRDT model without re-triggering replaceFileText.
+    useEditorStore.getState().setCode(ytext.toString(), { attribute: false, fromCollab: true });
 
     return () => {
       if (bindingRef.current) {
@@ -1154,40 +1150,49 @@ const MonacoEditor = () => {
         </div>
       )}
 
-      <Editor
-        height="100%"
-        language={language}
-        value={code}
-        onChange={handleCodeChange}
-        onMount={handleEditorMount}
-        options={{
-          fontSize: 14,
-          fontFamily: "'JetBrains Mono', monospace",
-          fontLigatures: true,
-          minimap: { enabled: false },
-          padding: { top: 8 },
-          scrollBeyondLastLine: false,
-          smoothScrolling: true,
-          cursorBlinking: 'smooth',
-          renderLineHighlight: 'all',
-          readOnly: isReplaying || !canEdit || connectionLost || Boolean(fileLock),
-          wordWrap: 'on',
-          lineNumbers: 'on',
-          glyphMargin: false,
-          folding: true,
-          lineDecorationsWidth: 5,
-          lineNumbersMinChars: 3,
-          scrollbar: {
-            vertical: 'hidden',
-            horizontal: 'hidden',
-            verticalScrollbarSize: 0,
-            horizontalScrollbarSize: 0,
-            useShadows: false,
-            verticalHasArrows: false,
-            horizontalHasArrows: false
-          }
-        }}
-      />
+      {/* In collaborative mode, the Yjs CRDT binding solely owns the Monaco model.
+          Passing value={undefined} prevents React reconciler from calling model.setValue()
+          and triggering phantom echo loops or duplicate code insertions. */}
+      {(() => {
+        const isCollab = Boolean(sessionId && collabReady && !isReplaying && isCollabActive());
+        return (
+          <Editor
+            height="100%"
+            language={language}
+            value={isCollab ? undefined : code}
+            defaultValue={isCollab ? code : undefined}
+            onChange={handleCodeChange}
+            onMount={handleEditorMount}
+            options={{
+              fontSize: 14,
+              fontFamily: "'JetBrains Mono', monospace",
+              fontLigatures: true,
+              minimap: { enabled: false },
+              padding: { top: 8 },
+              scrollBeyondLastLine: false,
+              smoothScrolling: true,
+              cursorBlinking: 'smooth',
+              renderLineHighlight: 'all',
+              readOnly: isReplaying || !canEdit || connectionLost || Boolean(fileLock),
+              wordWrap: 'on',
+              lineNumbers: 'on',
+              glyphMargin: false,
+              folding: true,
+              lineDecorationsWidth: 5,
+              lineNumbersMinChars: 3,
+              scrollbar: {
+                vertical: 'hidden',
+                horizontal: 'hidden',
+                verticalScrollbarSize: 0,
+                horizontalScrollbarSize: 0,
+                useShadows: false,
+                verticalHasArrows: false,
+                horizontalHasArrows: false
+              }
+            }}
+          />
+        );
+      })()}
 
       {/* Custom hover card rendered as fixed overlay */}
       {renderHoverCard()}

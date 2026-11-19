@@ -46,6 +46,12 @@ export const connectWebSocket = (sessionId, userInfo, callbacks = {}) => {
     onConnect: () => {
       console.log('[WS] Connected to Causify server');
 
+      // Clean up any previous subscriptions on reconnect to prevent duplicates
+      Object.values(subscriptions).forEach((sub) => {
+        try { sub.unsubscribe(); } catch (e) { /* ignore */ }
+      });
+      subscriptions = {};
+
       // Subscribe to code changes
       subscriptions.code = stompClient.subscribe(
         `/topic/session/${sessionId}/code`,
