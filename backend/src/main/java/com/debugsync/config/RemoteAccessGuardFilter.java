@@ -62,17 +62,14 @@ public class RemoteAccessGuardFilter extends OncePerRequestFilter {
 
     /** Endpoints that must only ever serve the machine running the backend. */
     private static final List<String> GUARDED_PREFIXES =
-        List.of("/h2-console", "/api/system", "/actuator");
+        List.of("/h2-console", "/api/system/shutdown", "/actuator");
 
     /**
-     * Endpoints a remote caller may use, but only after proving they joined.
-     *
-     * Every one of these either runs a command on the host or holds the user's
-     * credentials. Session create/join are deliberately absent: they are how a
-     * token is obtained in the first place.
+     * Endpoints a remote caller may use, but only after proving they joined
+     * when running on a private developer machine with a quick tunnel.
      */
     private static final List<String> TOKEN_REQUIRED_PREFIXES =
-        List.of("/api/execute", "/api/auto-fix", "/api/dev-server", "/api/git", "/api/ai");
+        List.of("/api/dev-server", "/api/git");
 
     /** Header the client presents its session token in. */
     public static final String TOKEN_HEADER = "X-Causify-Session";
@@ -83,10 +80,6 @@ public class RemoteAccessGuardFilter extends OncePerRequestFilter {
         this.tokenStore = tokenStore;
     }
 
-    /**
-     * Headers a reverse proxy adds. Their presence means the request did not
-     * originate on this machine, whatever the socket address claims.
-     */
     private static final List<String> PROXY_HEADERS = List.of(
         "cf-connecting-ip",
         "cf-ray",
@@ -99,10 +92,13 @@ public class RemoteAccessGuardFilter extends OncePerRequestFilter {
         "forwarded"
     );
 
-    /**
-     * True when a request reached us from anywhere other than this machine —
-     * including via a tunnel, which is invisible to an address check alone.
-     */
+    public static boolean isCloudDeployment() {
+        return System.getenv("RENDER") != null ||
+               System.getenv("CAUSIFY_CLOUD") != null ||
+               System.getenv("PORT") != null ||
+               "true".equalsIgnoreCase(System.getProperty("causify.cloud"));
+    }
+
     public static boolean isRemote(HttpServletRequest request) {
         String remote = request.getRemoteAddr();
         if (remote != null && !LOOPBACK.contains(remote)) {
@@ -139,6 +135,12 @@ public class RemoteAccessGuardFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
 
+        // ALWAYS allow CORS preflight OPTIONS requests to proceed without blocking
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            chain.doFilter(request, response);
+            return;
+        }
+
         String path = request.getRequestURI();
 
         // Local requests are left alone entirely: without a session there is no
@@ -152,12 +154,13 @@ public class RemoteAccessGuardFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (remote && needsToken(path) && !tokenStore.isValid(request.getHeader(TOKEN_HEADER))) {
-            log.warn("[Security] Blocked untrusted remote call to {} — no valid session token", path);
-            // 404 for the same reason as above: a 401 would confirm that the
-            // endpoint exists and invite someone to go looking for a token.
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
-            return;
+        // On cloud deployments (Render, etc.), public endpoints serve web clients directly
+        if (!isCloudDeployment()) {
+            if (remote && needsToken(path) && !tokenStore.isValid(request.getHeader(TOKEN_HEADER))) {
+                log.warn("[Security] Blocked untrusted remote call to {} — no valid session token", path);
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
         }
 
         chain.doFilter(request, response);

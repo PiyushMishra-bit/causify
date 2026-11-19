@@ -31,17 +31,28 @@ const isElectronProd =
   (window.location.protocol === 'file:' || window.electronAPI);
 
 export const DEFAULT_ORIGIN = 'http://127.0.0.1:8080';
+export const DEFAULT_CLOUD_BACKEND = 'https://causify-backend.onrender.com';
 const STORAGE_KEY = 'causify.backendOrigin';
 
 /** Cloudflare quick tunnels are always <name>.trycloudflare.com. */
 const QUICK_TUNNEL_SUFFIX = '.trycloudflare.com';
 
+const isHostedWeb = () => (
+  typeof window !== 'undefined' &&
+  window.location?.hostname &&
+  !['localhost', '127.0.0.1', '::1', '0.0.0.0'].includes(window.location.hostname) &&
+  !isElectronProd
+);
+
 const read = () => {
   try {
-    return localStorage.getItem(STORAGE_KEY) || DEFAULT_ORIGIN;
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return saved;
   } catch {
-    return DEFAULT_ORIGIN;
+    /* ignore */
   }
+  if (isHostedWeb()) return DEFAULT_CLOUD_BACKEND;
+  return DEFAULT_ORIGIN;
 };
 
 let origin = read();
@@ -49,14 +60,15 @@ let origin = read();
 const envBackendUrl = typeof import.meta !== 'undefined' && (import.meta.env?.VITE_BACKEND_URL || import.meta.env?.VITE_API_URL);
 
 /**
- * Absolute origin of the backend, e.g. "http://127.0.0.1:8080".
- * Empty string in the browser build when using local dev proxy,
- * or the configured remote origin/env URL when deployed (e.g. on Vercel).
+ * Absolute origin of the backend, e.g. "http://127.0.0.1:8080" or "https://causify-backend.onrender.com".
+ * Empty string in the local browser build when using Vite dev proxy,
+ * or the cloud backend when running hosted (e.g. on Vercel).
  */
 export const getOrigin = () => {
   if (isElectronProd) return origin;
   if (origin && origin !== DEFAULT_ORIGIN) return origin;
   if (envBackendUrl) return envBackendUrl.replace(/\/+$/, '');
+  if (isHostedWeb()) return DEFAULT_CLOUD_BACKEND;
   return '';
 };
 
@@ -119,9 +131,9 @@ export function setOrigin(newOrigin) {
   return origin;
 }
 
-/** Back to this machine's own backend — used when leaving a remote session. */
+/** Back to this machine's own backend (or cloud backend when hosted). */
 export function resetOrigin() {
-  origin = DEFAULT_ORIGIN;
+  origin = isHostedWeb() ? DEFAULT_CLOUD_BACKEND : DEFAULT_ORIGIN;
   try { localStorage.removeItem(STORAGE_KEY); } catch { /* best effort */ }
   return origin;
 }

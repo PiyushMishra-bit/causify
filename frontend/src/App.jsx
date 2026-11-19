@@ -14,7 +14,7 @@ import { parseCodeShotLink } from './utils/codeShotDeepLink';
 import useEditorStore from './store/useEditorStore';
 import { connectWebSocket, disconnectWebSocket } from './services/socket';
 import { buildCollabCallbacks, reconnectOnConnected } from './services/collabCallbacks';
-import { saveFile, getSession, touchSession, leaveSession } from './services/api';
+import { saveFile, getSession, touchSession, leaveSession, pingBackendHealth } from './services/api';
 import { setOrigin, resetOrigin, buildJoinCode, clearSessionToken, getSessionToken, isRemoteHost } from './services/backendHost';
 import { publishSession } from './services/rendezvous';
 import MigrateWorkspaceModal from './components/Editor/MigrateWorkspaceModal';
@@ -40,6 +40,9 @@ const App = () => {
 
   // Check for direct session invite link (?join=... or ?session=...)
   useEffect(() => {
+    // Wake up backend silently in the background (especially on free tier Render)
+    pingBackendHealth().catch(() => {});
+
     try {
       const params = new URLSearchParams(window.location.search);
       const code = params.get('join') || params.get('session');

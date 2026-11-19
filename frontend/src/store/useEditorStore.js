@@ -3102,7 +3102,7 @@ const useEditorStore = create(persist((set, get) => ({
           result = {
             output: cloudResult.output || '',
             error: cloudResult.error || '',
-            rootCause: null,
+            rootCause: cloudResult.rootCause || null,
             causalityGraph: parseExecutionGraph(codeToSend, lang),
           };
         }

@@ -8,7 +8,7 @@ import { getApiBase, getSessionToken } from './backendHost';
 // Create an Axios instance with defaults
 const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
-  timeout: 30000, // default: fine for quick CRUD (save, status, lookups)
+  timeout: 60000, // 60s: accommodates Render free tier cold-start wakeups smoothly
 });
 
 // Where the backend lives is resolved per request, not once at import.
@@ -325,6 +325,17 @@ export const getWhiteboard = async (projectId) => {
 export const saveWhiteboard = async (projectId, boardData) => {
   const response = await api.put(`/whiteboard?projectId=${projectId}`, boardData);
   return response.data;
+};
+
+/* ---- Health & Wakeup ---- */
+
+export const pingBackendHealth = async () => {
+  try {
+    const response = await api.get('/system/health', { timeout: 15000 });
+    return response.data?.status === 'UP';
+  } catch {
+    return false;
+  }
 };
 
 export default api;

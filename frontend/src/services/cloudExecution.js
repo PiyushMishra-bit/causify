@@ -158,15 +158,29 @@ export const executeCloudCode = async (code, language = 'cpp', stdin = '') => {
 
   const langId = JUDGE0_LANGUAGES[normLang] || 105;
 
-  const response = await fetch('https://ce.judge0.com/submissions?base64_encoded=true&wait=true', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      source_code: toBase64(code),
-      language_id: langId,
-      stdin: stdin ? toBase64(stdin) : '',
-    }),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+  let response;
+  try {
+    response = await fetch('https://ce.judge0.com/submissions?base64_encoded=true&wait=true', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        source_code: toBase64(code),
+        language_id: langId,
+        stdin: stdin ? toBase64(stdin) : '',
+      }),
+      signal: controller.signal,
+    });
+  } catch (netErr) {
+    if (netErr.name === 'AbortError') {
+      throw new Error('Cloud execution timed out (15s). Please check network or try again.');
+    }
+    throw new Error(`Execution network error: ${netErr.message}`);
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     throw new Error(`Execution service temporarily busy (${response.status}). Please try again.`);
@@ -228,33 +242,87 @@ CRITICAL RULES:
   "status": "VERIFIED"
 }`;
 
-  // Prioritize gemini-3.5-flash-lite, with robust fallbacks
-  const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-  let res = null;
-  for (const m of models) {
-    try {
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${cleanKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-          },
-        }),
-      });
-      if (res && res.ok) break;
-    } catch {
-      // try next fallback model
+  let rawText = '';
+
+  if (cleanKey.startsWith('gsk_')) {
+    // Groq OpenAI-compatible endpoint
+    const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cleanKey}`,
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.2,
+      }),
+    });
+    if (!groqRes.ok) throw new Error(`Groq returned ${groqRes.status}`);
+    const data = await groqRes.json();
+    rawText = data?.choices?.[0]?.message?.content || '';
+  } else if (cleanKey.startsWith('sk-or-')) {
+    // OpenRouter endpoint
+    const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cleanKey}`,
+      },
+      body: JSON.stringify({
+        model: 'meta-llama/llama-3.3-70b-instruct',
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+    if (!orRes.ok) throw new Error(`OpenRouter returned ${orRes.status}`);
+    const data = await orRes.json();
+    rawText = data?.choices?.[0]?.message?.content || '';
+  } else if (cleanKey.startsWith('sk-')) {
+    // OpenAI endpoint
+    const oaiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cleanKey}`,
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+    if (!oaiRes.ok) throw new Error(`OpenAI returned ${oaiRes.status}`);
+    const data = await oaiRes.json();
+    rawText = data?.choices?.[0]?.message?.content || '';
+  } else {
+    // Prioritize gemini-3.5-flash-lite, with robust fallbacks
+    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    let res = null;
+    for (const m of models) {
+      try {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${cleanKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+            },
+          }),
+        });
+        if (res && res.ok) break;
+      } catch {
+        // try next fallback model
+      }
     }
+
+    if (!res || !res.ok) {
+      throw new Error(`AI service returned ${res?.status || 'network error'}`);
+    }
+
+    const data = await res.json();
+    rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   }
 
-  if (!res || !res.ok) {
-    throw new Error(`AI service returned ${res?.status || 'network error'}`);
-  }
-
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!rawText) return null;
 
   let explanation = isInstructed ? `Code generated for: "${instruction.slice(0, 50)}"` : 'Fixed error.';
