@@ -7,6 +7,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { getAiStatus, getAiProviders, detectAiProvider, saveAiKey, clearAiKey } from '../../services/api';
+import useEditorStore from '../../store/useEditorStore';
 import { PixelSprite, Coin, MARIO_JUMP } from './MarioSprites';
 
 const DEFAULT_PROVIDERS = [
@@ -189,6 +190,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
         const provName = res.providerName || chosen?.name || 'AI Provider';
         setActivated({ providerName: provName, model: res.model });
         setCurrent({ configured: true, providerName: provName, model: res.model });
+        useEditorStore.getState().setAiConfigured(true);
         setEditing(false);
         setKeyInput('');
         setStatus('success');
@@ -205,6 +207,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
       const modName = model.trim() || chosen?.defaultModel || 'gemini-3.5-flash-lite';
       setActivated({ providerName: provName, model: modName });
       setCurrent({ configured: true, providerName: provName, model: modName });
+      useEditorStore.getState().setAiConfigured(true);
       setEditing(false);
       setKeyInput('');
       setStatus('success');
@@ -231,6 +234,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
       if (window.electronAPI?.clearApiKey) {
         try { await window.electronAPI.clearApiKey(); } catch { /* non-fatal */ }
       }
+      useEditorStore.getState().setAiConfigured(false);
       setCurrent({ configured: false });
       setActivated(null);
       setKeyInput('');

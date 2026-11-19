@@ -31,6 +31,8 @@ const App = () => {
   const toggleTerminal = useEditorStore((s) => s.toggleTerminal);
   const setTerminalActiveTab = useEditorStore((s) => s.setTerminalActiveTab);
   const followToast = useEditorStore((s) => s.followToast);
+  const aiConfigured = useEditorStore((s) => s.aiConfigured);
+  const openAiModal = useEditorStore((s) => s.openAiModal);
   const reconnectedRef = useRef(false);
   const [bootstrapDone, setBootstrapDone] = useState(false);
   const [legacyWorkspace, setLegacyWorkspace] = useState(null);
@@ -496,38 +498,50 @@ const App = () => {
         {/* Right: collaboration + session status */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', height: '100%' }}>
           <button
-            onClick={() => useEditorStore.getState().openAiModal()}
-            title="Configure AI Provider & API Key (Gemini, Groq, OpenAI)"
+            type="button"
+            onClick={openAiModal}
+            title={aiConfigured ? "AI Provider Configured & Active — Click to manage API key" : "Configure AI Provider & API Key (Gemini, Groq, OpenAI) for entire project"}
             style={{
               height: '26px',
               padding: '0 10px',
-              background: 'rgba(0, 162, 255, 0.08)',
-              border: '1px solid rgba(0, 162, 255, 0.3)',
+              background: aiConfigured ? 'rgba(74, 222, 128, 0.08)' : 'rgba(0, 162, 255, 0.08)',
+              border: `1px solid ${aiConfigured ? 'rgba(74, 222, 128, 0.4)' : 'rgba(0, 162, 255, 0.3)'}`,
               borderRadius: '4px',
-              color: '#00A2FF',
+              color: aiConfigured ? '#4ADE80' : '#00A2FF',
               fontFamily: 'var(--font-header, sans-serif)',
               fontWeight: 700,
               fontSize: '0.62rem',
               letterSpacing: '0.05em',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '5px',
+              gap: '6px',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#00A2FF';
+              e.currentTarget.style.background = aiConfigured ? '#4ADE80' : '#00A2FF';
               e.currentTarget.style.color = '#0A0A0A';
-              e.currentTarget.style.boxShadow = '0 0 10px rgba(0, 162, 255, 0.4)';
+              e.currentTarget.style.boxShadow = aiConfigured ? '0 0 10px rgba(74, 222, 128, 0.4)' : '0 0 10px rgba(0, 162, 255, 0.4)';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'rgba(0, 162, 255, 0.08)';
-              e.currentTarget.style.color = '#00A2FF';
+              e.currentTarget.style.background = aiConfigured ? 'rgba(74, 222, 128, 0.08)' : 'rgba(0, 162, 255, 0.08)';
+              e.currentTarget.style.color = aiConfigured ? '#4ADE80' : '#00A2FF';
               e.currentTarget.style.boxShadow = 'none';
             }}
           >
             <span>✨</span>
             <span>AI KEY</span>
+            {aiConfigured && (
+              <span
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  background: '#4ADE80',
+                  boxShadow: '0 0 6px #4ADE80',
+                }}
+              />
+            )}
           </button>
           {sessionId && <VoiceRoom />}
           {sessionId && <UserPresence />}

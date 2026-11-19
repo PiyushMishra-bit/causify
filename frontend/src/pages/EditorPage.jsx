@@ -374,7 +374,6 @@ const EditorPage = () => {
   const runCode = useEditorStore((s) => s.runCode);
   const marioOpen = useEditorStore((s) => s.marioOpen);
   const toggleMario = useEditorStore((s) => s.toggleMario);
-  const openAiModal = useEditorStore((s) => s.openAiModal);
   const goToLive = useEditorStore((s) => s.goToLive);
   const setTerminalActiveTab = useEditorStore((s) => s.setTerminalActiveTab);
   const setFileExplorerOpen = useEditorStore((s) => s.setFileExplorerOpen);
@@ -1065,42 +1064,6 @@ const EditorPage = () => {
                 stacked three separate spaces into one wide hole between them.
                 They are two halves of the same loop and should read as a pair. */}
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              {/* AI Provider & API Key Button */}
-              <button
-                onClick={openAiModal}
-                title="Configure AI API Key (Gemini, Groq, OpenAI)"
-                style={{
-                  height: '28px',
-                  padding: '0 8px',
-                  background: 'rgba(0, 162, 255, 0.08)',
-                  border: '1px solid rgba(0, 162, 255, 0.3)',
-                  borderRadius: '4px',
-                  color: '#38BDF8',
-                  fontFamily: 'var(--font-header)',
-                  fontWeight: 700,
-                  fontSize: '0.62rem',
-                  letterSpacing: '0.06em',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.background = '#00A2FF';
-                  e.currentTarget.style.color = '#0A0A0A';
-                  e.currentTarget.style.borderColor = '#00A2FF';
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.background = 'rgba(0, 162, 255, 0.08)';
-                  e.currentTarget.style.color = '#38BDF8';
-                  e.currentTarget.style.borderColor = 'rgba(0, 162, 255, 0.3)';
-                }}
-              >
-                <span>✨</span>
-                <span>AI KEY</span>
-              </button>
-
               {!marioOpen && (
                 <button
                   onClick={toggleMario}

@@ -689,6 +689,7 @@ const useEditorStore = create(persist((set, get) => ({
 
   // ---- AI Provider Modal State ----
   isAiModalOpen: false,
+  aiConfigured: (typeof window !== 'undefined' && Boolean(localStorage.getItem('causify_ai_key') || localStorage.getItem('causify_ai_configured'))),
 
   // ---- Standard Input (stdin) State ----
   stdinInput: '',
@@ -1942,6 +1943,7 @@ const useEditorStore = create(persist((set, get) => ({
   openAiModal: () => set({ isAiModalOpen: true }),
   closeAiModal: () => set({ isAiModalOpen: false }),
   toggleAiModal: () => set((s) => ({ isAiModalOpen: !s.isAiModalOpen })),
+  setAiConfigured: (aiConfigured) => set({ aiConfigured: Boolean(aiConfigured) }),
 
   // ---- Actions: File Save ----
 
