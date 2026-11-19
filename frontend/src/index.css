@@ -668,6 +668,51 @@ body {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
 }
 
+/* AI Key Button matching the project Run button palette and interaction */
+.ai-key-button {
+  height: 26px;
+  padding: 0 10px;
+  font-family: 'Silkscreen', var(--font-number), monospace;
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: transparent;
+  color: var(--t1) !important;
+  -webkit-text-fill-color: var(--t1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.ai-key-button:hover {
+  background: var(--t1);
+  color: var(--s0) !important;
+  -webkit-text-fill-color: var(--s0) !important;
+  border-color: var(--t1);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
+}
+
+.ai-key-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+.ai-key-button .ai-key-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+  margin-left: 1px;
+}
+
 .run-button:disabled {
   background: var(--s2);
   color: var(--t4) !important;

@@ -500,48 +500,14 @@ const App = () => {
           <button
             type="button"
             onClick={openAiModal}
-            title={aiConfigured ? "AI Provider Configured & Active — Click to manage API key" : "Configure AI Provider & API Key (Gemini, Groq, OpenAI) for entire project"}
-            style={{
-              height: '26px',
-              padding: '0 10px',
-              background: aiConfigured ? 'rgba(74, 222, 128, 0.08)' : 'rgba(0, 162, 255, 0.08)',
-              border: `1px solid ${aiConfigured ? 'rgba(74, 222, 128, 0.4)' : 'rgba(0, 162, 255, 0.3)'}`,
-              borderRadius: '4px',
-              color: aiConfigured ? '#4ADE80' : '#00A2FF',
-              fontFamily: 'var(--font-header, sans-serif)',
-              fontWeight: 700,
-              fontSize: '0.62rem',
-              letterSpacing: '0.05em',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = aiConfigured ? '#4ADE80' : '#00A2FF';
-              e.currentTarget.style.color = '#0A0A0A';
-              e.currentTarget.style.boxShadow = aiConfigured ? '0 0 10px rgba(74, 222, 128, 0.4)' : '0 0 10px rgba(0, 162, 255, 0.4)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = aiConfigured ? 'rgba(74, 222, 128, 0.08)' : 'rgba(0, 162, 255, 0.08)';
-              e.currentTarget.style.color = aiConfigured ? '#4ADE80' : '#00A2FF';
-              e.currentTarget.style.boxShadow = 'none';
-            }}
+            className="ai-key-button"
+            title={aiConfigured ? "AI Provider Configured & Active — Click to manage API key" : "Configure AI Provider & API Key (Gemini, Groq, OpenAI)"}
           >
-            <span>✨</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+            </svg>
             <span>AI KEY</span>
-            {aiConfigured && (
-              <span
-                style={{
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  background: '#4ADE80',
-                  boxShadow: '0 0 6px #4ADE80',
-                }}
-              />
-            )}
+            {aiConfigured && <span className="ai-key-dot" />}
           </button>
           {sessionId && <VoiceRoom />}
           {sessionId && <UserPresence />}
