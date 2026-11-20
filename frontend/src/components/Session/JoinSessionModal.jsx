@@ -19,7 +19,7 @@ import { buildCollabCallbacks } from '../../services/collabCallbacks';
 const JoinSessionModal = ({ targetCode, onClose }) => {
   const [username, setUsername] = useState(() => {
     try {
-      return localStorage.getItem('causify-last-username') || '';
+      return localStorage.getItem('cognify-last-username') || localStorage.getItem('causify-last-username') || '';
     } catch {
       return '';
     }
@@ -95,7 +95,10 @@ const JoinSessionModal = ({ targetCode, onClose }) => {
     setStage('knocking');
 
     try {
-      try { localStorage.setItem('causify-last-username', cleanUser); } catch {}
+      try {
+        localStorage.setItem('cognify-last-username', cleanUser);
+        localStorage.setItem('causify-last-username', cleanUser);
+      } catch {}
 
       const { sessionId: parsedId, origin: parsedOrigin } = parseJoinCode(targetCode);
       if (!parsedId) {

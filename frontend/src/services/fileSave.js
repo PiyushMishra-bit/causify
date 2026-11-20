@@ -83,7 +83,7 @@ export const saveFileAs = async (filename, content) => {
         // User cancelled — this is fine
         return null;
       }
-      console.error('[Causify] Save As failed:', err);
+      console.error('[Cognify] Save As failed:', err);
       throw err;
     }
   }
@@ -101,7 +101,7 @@ export const saveFileAs = async (filename, content) => {
     URL.revokeObjectURL(url);
     return { handle: null, name: filename };
   } catch (err) {
-    console.error('[Causify] Fallback download failed:', err);
+    console.error('[Cognify] Fallback download failed:', err);
     throw err;
   }
 };
@@ -122,7 +122,7 @@ export const saveFileToHandle = async (handle, content) => {
     await writable.close();
     return true;
   } catch (err) {
-    console.error('[Causify] Silent save failed:', err);
+    console.error('[Cognify] Silent save failed:', err);
     // Handle might have been invalidated (e.g. tab refresh) — caller
     // should fall back to Save As.
     return false;

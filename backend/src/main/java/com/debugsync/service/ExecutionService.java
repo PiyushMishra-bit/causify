@@ -126,7 +126,10 @@ public class ExecutionService {
         }
 
         // 3. Ours, so "no JDK installed" still runs rather than failing outright.
-        String bundled = System.getenv("CAUSIFY_JAVA_HOME");
+        String bundled = System.getenv("COGNIFY_JAVA_HOME");
+        if (bundled == null || bundled.isBlank()) {
+            bundled = System.getenv("CAUSIFY_JAVA_HOME");
+        }
         if (bundled != null && !bundled.isBlank()) {
             Path candidate = Paths.get(bundled, "bin", tool + exe);
             if (Files.isRegularFile(candidate)) {
@@ -187,8 +190,8 @@ public class ExecutionService {
 
             if (isStaticLang || isReactCode) {
                 String msg = ("react".equals(lang) || "jsx".equals(lang) || "tsx".equals(lang) || isReactCode)
-                        ? "[Causify] React file loaded.\n\n→ This is a UI frontend component, not a backend Node script!\n→ Please use the DEV SERVER tab (🚀) below to run frontend React apps."
-                        : String.format("[Causify] Loaded %s file successfully.\nPreview is available in the web view.",
+                        ? "[Cognify] React file loaded.\n\n→ This is a UI frontend component, not a backend Node script!\n→ Please use the DEV SERVER tab (🚀) below to run frontend React apps."
+                        : String.format("[Cognify] Loaded %s file successfully.\nPreview is available in the web view.",
                                 lang.toUpperCase());
 
                 return buildResponse(

@@ -2,10 +2,10 @@
  * codeShotDeepLink.js — Deep-Link Generator & Parser
  *
  * Pure utility functions for building and parsing
- * causify:// protocol URIs used by CodeShots.
+ * cognify:// (and causify://) protocol URIs used by CodeShots.
  *
  * Format:
- *   causify://open?project={id}&file={path}&start={n}&end={m}&node={nodeId}
+ *   cognify://open?project={id}&file={path}&start={n}&end={m}&node={nodeId}
  *
  * - project : session / project ID (required)
  * - file    : relative file path   (required)
@@ -15,7 +15,7 @@
  * ------------------------------------------------------- */
 
 /**
- * Build a causify:// deep-link string.
+ * Build a cognify:// deep-link string.
  *
  * @param {Object} params
  * @param {string} params.projectId  - Session / project ID
@@ -23,7 +23,7 @@
  * @param {number} params.startLine  - Start line (1-indexed)
  * @param {number} params.endLine    - End line (1-indexed)
  * @param {string} [params.nodeId]   - Optional graph node ID
- * @returns {string} The causify:// URI
+ * @returns {string} The cognify:// URI
  */
 export function buildCodeShotLink({ projectId, filePath, startLine, endLine, nodeId }) {
   if (!projectId || !filePath || !startLine || !endLine) {
@@ -40,13 +40,13 @@ export function buildCodeShotLink({ projectId, filePath, startLine, endLine, nod
     params.set('node', nodeId);
   }
 
-  return `causify://open?${params.toString()}`;
+  return `cognify://open?${params.toString()}`;
 }
 
 /**
- * Parse a causify:// deep-link URL into its constituent parts.
+ * Parse a cognify:// or causify:// deep-link URL into its constituent parts.
  *
- * @param {string} url - The causify:// URI string
+ * @param {string} url - The deep-link URI string
  * @returns {{ projectId: string, filePath: string, startLine: number, endLine: number, nodeId: string|null } | null}
  *   Parsed parameters, or null if the URL is invalid.
  */

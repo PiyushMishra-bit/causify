@@ -536,7 +536,7 @@ const EditorPage = () => {
       setSaveFlash(true);
       setTimeout(() => setSaveFlash(false), 1500);
     } catch (err) {
-      console.error('[Causify] Save failed:', err);
+      console.error('[Cognify] Save failed:', err);
     } finally {
       setIsSaving(false);
     }
@@ -561,13 +561,13 @@ const EditorPage = () => {
       setSaveFlash(true);
       setTimeout(() => setSaveFlash(false), 1500);
     } catch (err) {
-      console.error('[Causify] Save As failed:', err);
+      console.error('[Cognify] Save As failed:', err);
     } finally {
       setIsSaving(false);
     }
   }, [activePath, isSaving, sessionId, markFileSaved, setFileHandle, setFileSavedPath]);
 
-  /* ── Pick up edits made outside Causify ──
+  /* ── Pick up edits made outside Cognify ──
    * In local mode the file on disk is the source of truth, so another editor (or
    * a git checkout) can change it underneath us. Watch the open file and pull
    * the new contents in — but never over unsaved edits, which would silently
@@ -589,7 +589,7 @@ const EditorPage = () => {
 
       state.updateRemoteFile(activePath, content, null);
       state.markFileSaved(activePath, content);
-      console.log('[Causify] Reloaded from disk after an external change:', activePath);
+      console.log('[Cognify] Reloaded from disk after an external change:', activePath);
     });
 
     return unsubscribe;
@@ -627,7 +627,7 @@ const EditorPage = () => {
       }}
     >
       <div
-        id="causify-editor-region"
+        id="cognify-editor-region"
         className="tile-main"
         style={{
           padding: 0,
@@ -1151,7 +1151,7 @@ const EditorPage = () => {
                 <ImpactWarningBanner />
                 {/* Presence used to float over this corner. It lives in the
                     header now, so the editor is left alone. */}
-                <div id="causify-code-region" style={{ flex: 1, position: 'relative', minHeight: 0 }}>
+                <div id="cognify-code-region" style={{ flex: 1, position: 'relative', minHeight: 0 }}>
                   <MonacoEditor />
                 </div>
               </div>

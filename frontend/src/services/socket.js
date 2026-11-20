@@ -44,7 +44,7 @@ export const connectWebSocket = (sessionId, userInfo, callbacks = {}) => {
     webSocketFactory: () => new SockJS(getWsUrl()),
 
     onConnect: () => {
-      console.log('[WS] Connected to Causify server');
+      console.log('[WS] Connected to Cognify server');
 
       // Clean up any previous subscriptions on reconnect to prevent duplicates
       Object.values(subscriptions).forEach((sub) => {

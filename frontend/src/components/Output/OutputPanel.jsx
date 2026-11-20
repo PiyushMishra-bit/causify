@@ -66,7 +66,7 @@ const LogLine = ({ type, message, timestamp }) => {
     type === 'stdout' ? 'out' :
       type === 'stderr' ? 'err' : 'sys';
 
-  const parts = message.split(/(\\[Causify\\]|Successfully|Error|Critical)/i);
+  const parts = message.split(/(\\[Cognify\\]|\\[Causify\\]|Successfully|Error|Critical)/i);
 
   return (
     <div className="log-line-item">
@@ -74,7 +74,7 @@ const LogLine = ({ type, message, timestamp }) => {
       <span className={`log-tag ${tagClass}`}>{tagLabel}</span>
       <div className="log-content">
         {parts.map((part, i) => {
-          const isHighlight = /\\[Causify\\]|Successfully|Error|Critical/i.test(part);
+          const isHighlight = /\\[Cognify\\]|\\[Causify\\]|Successfully|Error|Critical/i.test(part);
           return isHighlight ? <span key={i} className="content-highlight">{part}</span> : part;
         })}
       </div>

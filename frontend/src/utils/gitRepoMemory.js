@@ -7,11 +7,13 @@
  * keyed by the project's root folder (or session name).
  * ------------------------------------------------------- */
 
-const STORAGE_KEY = 'causify-git-repos';
+const STORAGE_KEY = 'cognify-git-repos';
+const LEGACY_STORAGE_KEY = 'causify-git-repos';
 
 const readAll = () => {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+    return JSON.parse(raw) || {};
   } catch {
     return {};
   }
@@ -21,7 +23,7 @@ const writeAll = (map) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
   } catch (e) {
-    console.warn('[Causify] Could not save git repo details:', e.message);
+    console.warn('[Cognify] Could not save git repo details:', e.message);
   }
 };
 

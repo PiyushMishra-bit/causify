@@ -55,13 +55,13 @@ const MigrateWorkspaceModal = ({ fileCount, workspaceName, onMigrate, onSkip }) 
 
         <p style={{ fontSize: '0.72rem', lineHeight: 1.65, color: 'var(--t2, #B4B4B4)', margin: '0 0 12px' }}>
           {workspaceName ? <><strong>{workspaceName}</strong> is</> : 'Your workspace is'}
-          {' '}currently stored inside Causify
+          {' '}currently stored inside Cognify
           {typeof fileCount === 'number' ? ` (${fileCount} file${fileCount === 1 ? '' : 's'})` : ''}.
           Choose a folder on your computer to keep it in.
         </p>
 
         <p style={{ fontSize: '0.68rem', lineHeight: 1.65, color: 'var(--t3, #6E6E6E)', margin: '0 0 18px' }}>
-          From then on Causify edits those files directly, so your changes show up
+          From then on Cognify edits those files directly, so your changes show up
           in any other editor — and nothing is stored in the app's database.
         </p>
 

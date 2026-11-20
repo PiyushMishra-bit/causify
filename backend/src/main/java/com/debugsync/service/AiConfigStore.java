@@ -63,7 +63,7 @@ public class AiConfigStore {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** Beside the H2 database, for the same reason: the user profile survives updates. */
-    @Value("${CAUSIFY_DATA_DIR:./data}")
+    @Value("${COGNIFY_DATA_DIR:${CAUSIFY_DATA_DIR:./data}}")
     private String dataDir;
 
     /** What was last activated. Every field may be blank except the key. */

@@ -32,7 +32,8 @@ const isElectronProd =
 
 export const DEFAULT_ORIGIN = 'http://127.0.0.1:8080';
 export const DEFAULT_CLOUD_BACKEND = 'https://causify-backend.onrender.com';
-const STORAGE_KEY = 'causify.backendOrigin';
+const STORAGE_KEY = 'cognify.backendOrigin';
+const LEGACY_STORAGE_KEY = 'causify.backendOrigin';
 
 /** Cloudflare quick tunnels are always <name>.trycloudflare.com. */
 const QUICK_TUNNEL_SUFFIX = '.trycloudflare.com';
@@ -46,7 +47,7 @@ const isHostedWeb = () => (
 
 const read = () => {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (saved) return saved;
   } catch {
     /* ignore */
@@ -98,11 +99,12 @@ export const isRemoteHost = () => origin !== DEFAULT_ORIGIN;
  * sessionStorage, to match how the session id itself is kept: a refresh keeps
  * the collaborator working, closing the window ends the session anyway.
  */
-const TOKEN_KEY = 'causify-session-token';
+const TOKEN_KEY = 'cognify-session-token';
+const LEGACY_TOKEN_KEY = 'causify-session-token';
 
 const readToken = () => {
   try {
-    return sessionStorage.getItem(TOKEN_KEY) || '';
+    return sessionStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(LEGACY_TOKEN_KEY) || '';
   } catch {
     return '';
   }
@@ -115,8 +117,13 @@ export const getSessionToken = () => sessionToken;
 export function setSessionToken(token) {
   sessionToken = token || '';
   try {
-    if (sessionToken) sessionStorage.setItem(TOKEN_KEY, sessionToken);
-    else sessionStorage.removeItem(TOKEN_KEY);
+    if (sessionToken) {
+      sessionStorage.setItem(TOKEN_KEY, sessionToken);
+      sessionStorage.setItem(LEGACY_TOKEN_KEY, sessionToken);
+    } else {
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(LEGACY_TOKEN_KEY);
+    }
   } catch {
     /* private mode — the in-memory copy still serves this window */
   }

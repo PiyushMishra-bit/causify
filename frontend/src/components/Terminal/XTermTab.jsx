@@ -229,9 +229,9 @@ const XTermTab = ({ ptyId: externalPtyId, onExit, cwd, isActive }) => {
         return String(root).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'workspace';
       };
 
-      const getPrompt = () => `\x1b[1;32mcausify\x1b[0m:\x1b[1;34m~/${getFolderName()}\x1b[0m$ `;
+      const getPrompt = () => `\x1b[1;32mcognify\x1b[0m:\x1b[1;34m~/${getFolderName()}\x1b[0m$ `;
 
-      term.write('\x1b[1;37mCausify Interactive Terminal\x1b[0m \x1b[90m(Web Shell)\x1b[0m\r\n');
+      term.write('\x1b[1;37mCognify Interactive Terminal\x1b[0m \x1b[90m(Web Shell)\x1b[0m\r\n');
       term.write('Type \x1b[1;36mhelp\x1b[0m for commands or click \x1b[1;32mRUN\x1b[0m to execute code.\r\n\r\n');
       term.write(getPrompt());
 
@@ -469,7 +469,7 @@ const XTermTab = ({ ptyId: externalPtyId, onExit, cwd, isActive }) => {
         const rest = tokens.slice(1).join(' ');
 
         if (first === 'help') {
-          term.write('\r\n\x1b[1;37mCausify Web Terminal Commands:\x1b[0m\r\n');
+          term.write('\r\n\x1b[1;37mCognify Web Terminal Commands:\x1b[0m\r\n');
           term.write('  \x1b[1;36mrun\x1b[0m                      Compile & run current editor file\r\n');
           term.write('  \x1b[1;36mpython\x1b[0m <file.py>         Execute Python script\r\n');
           term.write('  \x1b[1;36mg++\x1b[0m <file.cpp>            Compile & run C++ program\r\n');
@@ -574,7 +574,7 @@ const XTermTab = ({ ptyId: externalPtyId, onExit, cwd, isActive }) => {
           if (matched) {
             targetFile = matched;
           } else {
-            term.write(`\x1b[31mcausify: command not found: ${first}\x1b[0m\r\nType \x1b[1;36mhelp\x1b[0m for available commands.\r\n`);
+            term.write(`\x1b[31mcognify: command not found: ${first}\x1b[0m\r\nType \x1b[1;36mhelp\x1b[0m for available commands.\r\n`);
             finishCmd();
             return;
           }

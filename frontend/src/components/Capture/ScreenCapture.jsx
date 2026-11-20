@@ -27,8 +27,8 @@ const timestamp = () =>
 
 // Regions the user can choose to record (see ids set in EditorPage.jsx)
 const REGIONS = {
-  editor: { id: 'causify-editor-region', label: 'Whole Editor', sub: 'Toolbar, panels & code' },
-  code: { id: 'causify-code-region', label: 'Code Editor Only', sub: 'Just the code area' },
+  editor: { id: 'cognify-editor-region', fallbackId: 'causify-editor-region', label: 'Whole Editor', sub: 'Toolbar, panels & code' },
+  code: { id: 'cognify-code-region', fallbackId: 'causify-code-region', label: 'Code Editor Only', sub: 'Just the code area' },
 };
 
 const ScreenCapture = () => {
@@ -95,7 +95,7 @@ const ScreenCapture = () => {
 
     try {
       const region = REGIONS[regionKey];
-      const target = document.getElementById(region.id);
+      const target = document.getElementById(region.id) || (region.fallbackId && document.getElementById(region.fallbackId));
 
       // Capture the current tab so Region Capture can crop it.
       const stream = await navigator.mediaDevices.getDisplayMedia({
@@ -141,7 +141,7 @@ const ScreenCapture = () => {
         setElapsed(0);
 
         if (blob.size > 0) {
-          await saveBlob(blob, `causify-${regionKey}-${timestamp()}.webm`, [
+          await saveBlob(blob, `cognify-${regionKey}-${timestamp()}.webm`, [
             { name: 'WebM Video', extensions: ['webm'] },
           ]);
         }

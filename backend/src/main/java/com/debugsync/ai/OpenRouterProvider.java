@@ -18,8 +18,8 @@ public class OpenRouterProvider extends OpenAiCompatibleProvider {
     @Override
     protected Map<String, String> extraHeaders() {
         return Map.of(
-                "HTTP-Referer", "https://causify.dev",
-                "X-Title", "Causify IDE");
+                "HTTP-Referer", "https://cognify.dev",
+                "X-Title", "Cognify IDE");
     }
 
     @Override

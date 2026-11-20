@@ -26,7 +26,10 @@ api.interceptors.request.use((config) => {
    * decides what to enforce, and a client-side list would silently drift out
    * of step with it. Absent in local mode, where nothing asks for it. */
   const token = getSessionToken();
-  if (token) config.headers['X-Causify-Session'] = token;
+  if (token) {
+    config.headers['X-Cognify-Session'] = token;
+    config.headers['X-Causify-Session'] = token;
+  }
 
   return config;
 });

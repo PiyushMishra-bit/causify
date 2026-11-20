@@ -514,7 +514,7 @@ const FileExplorer = ({ onToggle }) => {
     connectWebSocket(sessId, user, buildCollabCallbacks({
       sessionId: sessId,
       onConnected: () => {
-        console.log('[Causify] Connected to Collab');
+        console.log('[Cognify] Connected to Collab');
         useEditorStore.getState().loadSessionHistory(sessId);
       },
     }));
@@ -581,14 +581,17 @@ const FileExplorer = ({ onToggle }) => {
           const contents = await window.electronAPI.workspace.readAll(workspaceRoot);
           filesToShare = Object.entries(contents).map(([path, content]) => ({ path, content }));
         } catch (err) {
-          console.warn('[Causify] Could not read the folder to share it:', err.message);
+          console.warn('[Cognify] Could not read the folder to share it:', err.message);
         }
       }
 
       const session = await createSession(projName, username, '');
       // Remembered so a restored workspace can re-create its session
       // under the same identity after the window is closed and reopened.
-      try { localStorage.setItem('causify-last-username', username); } catch { /* best effort */ }
+      try {
+        localStorage.setItem('cognify-last-username', username);
+        localStorage.setItem('causify-last-username', username);
+      } catch { /* best effort */ }
       if (filesToShare.length > 0) {
         await uploadProject(session.id, filesToShare);
       }
@@ -668,7 +671,10 @@ const FileExplorer = ({ onToggle }) => {
     setErrorMsg('');
     try {
       const session = await joinSession(parsedId, '', joinUsername, requestId);
-      try { localStorage.setItem('causify-last-username', joinUsername); } catch { /* best effort */ }
+      try {
+        localStorage.setItem('cognify-last-username', joinUsername);
+        localStorage.setItem('causify-last-username', joinUsername);
+      } catch { /* best effort */ }
 
       /* ── Rejoining the session you are already in ──
        *
@@ -701,7 +707,7 @@ const FileExplorer = ({ onToggle }) => {
             landedOnDisk = true;
           }
         } catch (err) {
-          console.warn('[Causify] Could not write the shared project to disk:', err.message);
+          console.warn('[Cognify] Could not write the shared project to disk:', err.message);
         }
       }
 
@@ -943,8 +949,8 @@ const FileExplorer = ({ onToggle }) => {
       }
 
       const { createZip, downloadBlob } = await import('../../utils/zip');
-      const name = (store.sessionName || 'causify-project')
-        .trim().replace(/[^a-zA-Z0-9-_]+/g, '-').replace(/^-+|-+$/g, '') || 'causify-project';
+      const name = (store.sessionName || 'cognify-project')
+        .trim().replace(/[^a-zA-Z0-9-_]+/g, '-').replace(/^-+|-+$/g, '') || 'cognify-project';
       downloadBlob(
         createZip(entries.map(([path, content]) => ({ path, content }))),
         `${name}.zip`
@@ -971,7 +977,7 @@ const FileExplorer = ({ onToggle }) => {
         await leaveSession(activeSession, user?.id);
       } catch (err) {
         // Best effort — the backend's sweep collects anything left behind.
-        console.warn('[Causify] Could not notify the backend on leave:', err.message);
+        console.warn('[Cognify] Could not notify the backend on leave:', err.message);
       }
       // Close the public route and point back at this machine. Both must
       // happen after the leave call above, which still needs the old origin
