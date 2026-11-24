@@ -201,7 +201,7 @@ const RenderDeployPanel = () => {
       try {
         // workspaceRoot lets the main process match this folder's git remote
         // against an existing Render service, so a project already deployed
-        // outside Cognify is adopted rather than duplicated.
+        // outside Causify is adopted rather than duplicated.
         const result = await window.electronAPI.checkExistingRenderDeploy({
           sessionId: targetSessionId,
           workspaceRoot: useEditorStore.getState().workspaceRoot || undefined,
@@ -1160,8 +1160,8 @@ const RenderDeployPanel = () => {
           sessionId={sessionId}
           detection={detection}
           repoUrl={gitRepoUrl}
-          defaultName={(sessionName || 'cognify-backend')
-            .toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'cognify-backend'}
+          defaultName={(sessionName || 'causify-backend')
+            .toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'causify-backend'}
           onClose={() => setShowCreateModal(false)}
           onCreated={async (name, url) => {
             setLinkedService({ name, url: url || null });

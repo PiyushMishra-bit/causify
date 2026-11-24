@@ -1,7 +1,7 @@
 {
-  "name": "cognify",
+  "name": "causify",
   "version": "1.0.3",
-  "description": "Cognify — Real-time collaborative debugging platform",
+  "description": "Causify — Real-time collaborative debugging platform",
   "main": "electron/main.js",
   "scripts": {
     "dev": "vite",
@@ -48,8 +48,8 @@
     "sharp": "^0.34.5"
   },
   "build": {
-    "appId": "com.cognify.app",
-    "productName": "Cognify",
+    "appId": "com.causify.app",
+    "productName": "Causify",
     "asar": true,
     "npmRebuild": false,
     "buildDependenciesFromSource": false,

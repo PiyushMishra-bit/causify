@@ -175,12 +175,12 @@ export async function publishSession(sessionId, url) {
          published with (cleared storage, a different profile). Either way the
          entry stays as it is — worth saying out loud, because the invite people
          are holding now points somewhere this app does not control. */
-      console.warn('[Cognify] The rendezvous refused this code — the published address is not ours to change.');
+      console.warn('[Causify] The rendezvous refused this code — the published address is not ours to change.');
       return { ok: false, reason: 'forbidden' };
     }
     return { ok: false, reason: `http-${res.status}` };
   } catch (err) {
-    console.warn('[Cognify] Could not reach the rendezvous to publish:', err.message);
+    console.warn('[Causify] Could not reach the rendezvous to publish:', err.message);
     return { ok: false, reason: 'unreachable' };
   }
 }
@@ -214,7 +214,7 @@ export async function resolveSession(sessionId) {
     }
     return { url: body.url, updatedAt: body.updatedAt };
   } catch (err) {
-    console.warn('[Cognify] Could not reach the rendezvous to resolve:', err.message);
+    console.warn('[Causify] Could not reach the rendezvous to resolve:', err.message);
     return { url: null, reason: 'unreachable' };
   }
 }

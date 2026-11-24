@@ -206,9 +206,9 @@ const MonacoEditor = () => {
         if (state.workspaceRoot) {
           try {
             await state.writeLocalFile(path, content);
-            console.log('[Cognify] Saved to disk:', path);
+            console.log('[Causify] Saved to disk:', path);
           } catch (err) {
-            console.error('[Cognify] Disk save failed:', err.message);
+            console.error('[Causify] Disk save failed:', err.message);
           }
           return;
         }
@@ -219,7 +219,7 @@ const MonacoEditor = () => {
           try {
             await state.saveScratchFile(path, content);
           } catch (err) {
-            console.error('[Cognify] Save failed:', err.message);
+            console.error('[Causify] Save failed:', err.message);
           }
           return;
         }
@@ -232,7 +232,7 @@ const MonacoEditor = () => {
           const ok = await saveFileToHandle(existingHandle, content);
           if (ok) {
             state.markFileSaved(path, content);
-            console.log('[Cognify] Saved silently:', path);
+            console.log('[Causify] Saved silently:', path);
           } else {
             // Handle invalidated — fall through to Save As
             const result = await saveFileAs(path.split('/').pop(), content);
@@ -256,7 +256,7 @@ const MonacoEditor = () => {
         if (state.sessionId) {
           const { saveFile } = await import('../../services/api');
           saveFile(state.sessionId, path, content).catch((err) =>
-            console.error('[Cognify] Backend save failed:', err)
+            console.error('[Causify] Backend save failed:', err)
           );
         }
       },
@@ -279,14 +279,14 @@ const MonacoEditor = () => {
           if (result.handle) state.setFileHandle(path, result.handle);
           state.markFileSaved(path, content);
           state.setFileSavedPath(path, result.name);
-          console.log('[Cognify] Saved As:', result.name);
+          console.log('[Causify] Saved As:', result.name);
         }
 
         // Also persist to backend session
         if (state.sessionId) {
           const { saveFile } = await import('../../services/api');
           saveFile(state.sessionId, path, content).catch((err) =>
-            console.error('[Cognify] Backend save failed:', err)
+            console.error('[Causify] Backend save failed:', err)
           );
         }
       },

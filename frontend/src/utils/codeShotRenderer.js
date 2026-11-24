@@ -130,7 +130,7 @@ export async function renderCodeShot({
         letter-spacing: 0.02em;
         font-family: 'Space Grotesk', 'Inter', sans-serif;
       ">${fileName}</div>
-      <!-- Cognify brand -->
+      <!-- Causify brand -->
       <div style="
         font-size: 9px;
         font-weight: 700;
@@ -138,7 +138,7 @@ export async function renderCodeShot({
         color: #3E3E3E;
         text-transform: uppercase;
         flex-shrink: 0;
-      ">COGNIFY</div>
+      ">CAUSIFY</div>
     </div>
 
     <!-- Code area -->

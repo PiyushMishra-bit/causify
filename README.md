@@ -1,8 +1,8 @@
-﻿# 🌌 Cognify 
+﻿# 🌌 Causify 
 
 > **The Intelligent Collaborative Debugging & Development Environment**
 
-Cognify is a modern, real-time collaborative development platform designed to treat debugging as a first-class citizen. By integrating deep impact analysis, execution timelines, and a context-aware output hub, Cognify helps teams understand not just *what* code changed, but *why* it matters and what it might break.
+Causify is a modern, real-time collaborative development platform designed to treat debugging as a first-class citizen. By integrating deep impact analysis, execution timelines, and a context-aware output hub, Causify helps teams understand not just *what* code changed, but *why* it matters and what it might break.
 
 ---
 
@@ -81,7 +81,7 @@ npm run electron:dev
 ## 📂 Project Structure
 
 ```
-Cognify/
+Causify/
 ├── backend/          # Spring Boot Core API
 │   ├── controller/   # Git, Timeline, & Session Endpoints
 │   ├── service/      # Impact Analysis & Project Detection
@@ -93,3 +93,4 @@ Cognify/
 ```
 
 ---
+

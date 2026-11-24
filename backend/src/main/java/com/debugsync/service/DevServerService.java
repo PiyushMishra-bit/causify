@@ -28,7 +28,7 @@ public class DevServerService {
 
     private static final Logger log = LoggerFactory.getLogger(DevServerService.class);
     private static final int MAX_LOG_LINES = 200;
-    private static final String WORKSPACE_BASE = System.getProperty("java.io.tmpdir") + File.separator + "cognify-devservers";
+    private static final String WORKSPACE_BASE = System.getProperty("java.io.tmpdir") + File.separator + "causify-devservers";
 
     private final ProjectFileRepository projectFileRepository;
     private final ProjectDetectorService projectDetectorService;
@@ -341,7 +341,7 @@ public class DevServerService {
             // Step 1: Write files to disk
             server.state = "PREPARING";
             server.addLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-            server.addLog("🚀 COGNIFY DEV SERVER — " + server.displayName.toUpperCase());
+            server.addLog("🚀 CAUSIFY DEV SERVER — " + server.displayName.toUpperCase());
             server.addLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
             server.addLog("");
             Path workspaceDir;
@@ -595,10 +595,7 @@ public class DevServerService {
         try {
             Path pkg = workspaceDir.resolve("package.json");
             String currentHash = Files.exists(pkg) ? sha256(Files.readAllBytes(pkg)) : "";
-            Path marker = nodeModules.resolve(".cognify-deps-hash");
-            if (!Files.exists(marker)) {
-                marker = nodeModules.resolve(".causify-deps-hash");
-            }
+            Path marker = nodeModules.resolve(".causify-deps-hash");
             String savedHash = Files.exists(marker) ? Files.readString(marker).trim() : "";
             return !currentHash.equals(savedHash); // reinstall only if package.json changed
         } catch (IOException e) {
@@ -612,7 +609,7 @@ public class DevServerService {
             Path pkg = workspaceDir.resolve("package.json");
             Path nodeModules = workspaceDir.resolve("node_modules");
             if (Files.exists(pkg) && Files.isDirectory(nodeModules)) {
-                Files.writeString(nodeModules.resolve(".cognify-deps-hash"), sha256(Files.readAllBytes(pkg)));
+                Files.writeString(nodeModules.resolve(".causify-deps-hash"), sha256(Files.readAllBytes(pkg)));
             }
         } catch (Exception ignored) {
             // Best-effort — a missing marker just means we install again next time.

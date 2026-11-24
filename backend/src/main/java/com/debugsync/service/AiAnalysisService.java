@@ -249,7 +249,7 @@ public class AiAnalysisService {
                                 String suspectedVariable, String code, String language,
                                 java.util.Map<String, String> semContext) {
         StringBuilder sb = new StringBuilder();
-        sb.append("You are an expert debugging assistant integrated into a collaborative IDE called Cognify. ");
+        sb.append("You are an expert debugging assistant integrated into a collaborative IDE called Causify. ");
         sb.append("A user just ran their code and got an error. Analyze it and provide a CLEAR, CREATIVE root cause analysis.\n\n");
 
         sb.append("## Error Details\n");

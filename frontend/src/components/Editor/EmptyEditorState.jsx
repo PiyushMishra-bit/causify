@@ -150,7 +150,7 @@ const EmptyEditorState = ({ sidebarCollapsed = false }) => {
         {/* Message clip — text hidden inside, rises gently on cue */}
         <div className="mst-msg-clip">
           <div className="mst-msg-inner">
-            <h2 className="empty-editor-brand">Welcome to Cognify</h2>
+            <h2 className="empty-editor-brand">Welcome to Causify</h2>
           </div>
         </div>
 

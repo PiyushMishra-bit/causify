@@ -203,7 +203,7 @@ public abstract class OpenAiCompatibleProvider implements LlmProvider {
              * OUR default, so a provider retiring a model turned into advice to
              * go and fix something the user never touched. */
             case 404 -> usingDefault
-                    ? "Cognify's default model for " + displayName() + " ('" + model + "') is not "
+                    ? "Causify's default model for " + displayName() + " ('" + model + "') is not "
                       + "available on this key — the provider has most likely retired it. Open "
                       + "Options and name a current model."
                       + (detail.isBlank() ? "" : " " + displayName() + " said: " + detail)

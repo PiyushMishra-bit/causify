@@ -69,7 +69,7 @@ public class SystemController {
             }
             int code = SpringApplication.exit(context, () -> 0);
             System.exit(code);
-        }, "cognify-shutdown");
+        }, "causify-shutdown");
         closer.setDaemon(false);
         closer.start();
 

@@ -44,13 +44,13 @@ const OS_LABEL = { win: 'Windows', mac: 'macOS', linux: 'Linux' };
 const TOOLCHAINS = {
   'g++': {
     language: 'C++',
-    blurb: 'Cognify compiles C++ with g++ from your system, the same compiler your terminal would use.',
+    blurb: 'Causify compiles C++ with g++ from your system, the same compiler your terminal would use.',
     win: {
       name: 'MSYS2 (MinGW-w64)',
       command: 'winget install -e --id MSYS2.MSYS2',
       after: 'Then open "MSYS2 UCRT64" and run:  pacman -S mingw-w64-ucrt-x86_64-gcc',
       url: 'https://www.msys2.org/',
-      note: 'Add C:\\msys64\\ucrt64\\bin to your PATH so Cognify can find g++.',
+      note: 'Add C:\\msys64\\ucrt64\\bin to your PATH so Causify can find g++.',
     },
     mac: {
       name: 'Xcode Command Line Tools',
@@ -67,13 +67,13 @@ const TOOLCHAINS = {
   },
   gcc: {
     language: 'C',
-    blurb: 'Cognify compiles C with gcc from your system, the same compiler your terminal would use.',
+    blurb: 'Causify compiles C with gcc from your system, the same compiler your terminal would use.',
     win: {
       name: 'MSYS2 (MinGW-w64)',
       command: 'winget install -e --id MSYS2.MSYS2',
       after: 'Then open "MSYS2 UCRT64" and run:  pacman -S mingw-w64-ucrt-x86_64-gcc',
       url: 'https://www.msys2.org/',
-      note: 'Add C:\\msys64\\ucrt64\\bin to your PATH so Cognify can find gcc.',
+      note: 'Add C:\\msys64\\ucrt64\\bin to your PATH so Causify can find gcc.',
     },
     mac: {
       name: 'Xcode Command Line Tools',
@@ -90,7 +90,7 @@ const TOOLCHAINS = {
   },
   python: {
     language: 'Python',
-    blurb: 'Cognify runs Python scripts with the interpreter installed on your system.',
+    blurb: 'Causify runs Python scripts with the interpreter installed on your system.',
     win: {
       name: 'Python 3',
       command: 'winget install -e --id Python.Python.3.12',
@@ -112,7 +112,7 @@ const TOOLCHAINS = {
   },
   node: {
     language: 'JavaScript',
-    blurb: 'Cognify runs JavaScript files with Node.js from your system.',
+    blurb: 'Causify runs JavaScript files with Node.js from your system.',
     win: {
       name: 'Node.js LTS',
       command: 'winget install -e --id OpenJS.NodeJS.LTS',
@@ -165,7 +165,7 @@ const ToolchainMissing = ({ tool }) => {
       <p className="tcm-body">
         {spec
           ? `${spec.blurb} Nothing was compiled and nothing ran, so there is no output to show — your ${spec.language} code has not been judged either way.`
-          : 'The program Cognify needs to run this file could not be found on your system, so nothing was compiled and nothing ran.'}
+          : 'The program Causify needs to run this file could not be found on your system, so nothing was compiled and nothing ran.'}
       </p>
 
       {install && (
@@ -193,13 +193,13 @@ const ToolchainMissing = ({ tool }) => {
         </div>
       )}
 
-      {/* The step everybody misses. Cognify inherits PATH from the moment it
+      {/* The step everybody misses. Causify inherits PATH from the moment it
           launched, so a toolchain installed since then is invisible to it — and
           the second attempt fails identically, which looks like the install
           having failed. */}
       <div className="tcm-foot">
         <span className="tcm-foot-mark" />
-        Restart Cognify once it is installed — the app reads your PATH when it starts,
+        Restart Causify once it is installed — the app reads your PATH when it starts,
         so a new toolchain will not be found until then.
       </div>
     </div>

@@ -226,7 +226,7 @@ export const generateGeminiFix = async (apiKey, { code = '', language = 'cpp', i
   const cleanKey = apiKey.trim();
 
   const isInstructed = Boolean(instruction && instruction.trim());
-  const prompt = `You are Mario, the expert coding and debugging agent in Cognify IDE.
+  const prompt = `You are Mario, the expert coding and debugging agent in Causify IDE.
 Task: ${isInstructed ? `Fulfill the user's request: "${instruction.trim()}"` : 'Analyze the code, diagnose the error, and provide the complete working fixed code.'}
 Language: ${language || 'cpp'}
 

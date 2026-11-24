@@ -408,7 +408,7 @@ const ServerCard = ({ project, serverState, scope, isLocal }) => {
                 <div style={{ position: 'relative' }}>
                   {logs.map((line, i) => {
                     const isSeparator = line.includes('━') || line.includes('──');
-                    const isPhase = line.includes('PHASE') || line.includes('COGNIFY DEV SERVER') || line.includes('CAUSIFY DEV SERVER');
+                    const isPhase = line.includes('PHASE') || line.includes('CAUSIFY DEV SERVER');
                     const isSuccess = line.includes('✓');
                     const isError = line.includes('✗') || line.includes('ERROR');
                     const isCommand = line.trimStart().startsWith('$');

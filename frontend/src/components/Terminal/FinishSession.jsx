@@ -25,7 +25,7 @@ import { executeGitCommit, gitPush } from '../../services/api';
 const coAuthorTrailers = (people) =>
   people.map((p) => {
     const handle = (p.username || 'collaborator').trim().replace(/\s+/g, '-').toLowerCase();
-    return `Co-authored-by: ${p.username} <${handle}@cognify.local>`;
+    return `Co-authored-by: ${p.username} <${handle}@causify.local>`;
   });
 
 const FinishSession = () => {

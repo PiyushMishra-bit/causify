@@ -97,7 +97,7 @@ function resolveInsideRoot(target) {
 
   throw new Error(
     'Refused: that path is outside the open project folder. ' +
-    'Cognify only writes inside the folder you opened.'
+    'Causify only writes inside the folder you opened.'
   );
 }
 

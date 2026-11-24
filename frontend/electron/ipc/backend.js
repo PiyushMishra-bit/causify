@@ -226,7 +226,7 @@ async function spawnBackend(isDev = false) {
       // port — failing to start at all would be worse than possibly-stale data.
       console.warn('[Backend] Could not reclaim port 8080 — using whatever is there');
       backendStatus = 'running';
-      pushLog('[WARN] Another program is using port 8080. Cognify will try to use it.');
+      pushLog('[WARN] Another program is using port 8080. Causify will try to use it.');
       return;
     }
   }
@@ -350,12 +350,11 @@ async function spawnBackend(isDev = false) {
         env: {
           ...process.env,
           // Keeps the H2 file in the user profile rather than the install dir.
-          COGNIFY_DATA_DIR: toJdbcPath(dataDir),
           CAUSIFY_DATA_DIR: toJdbcPath(dataDir),
           /* Running a user's .java file shells out to javac, which would send
              them straight back to installing a JDK. The bundled image includes
              the compiler, so tell the backend where it is. */
-          ...(bundledHome ? { COGNIFY_JAVA_HOME: bundledHome, CAUSIFY_JAVA_HOME: bundledHome } : {}),
+          ...(bundledHome ? { CAUSIFY_JAVA_HOME: bundledHome } : {}),
           ...(storedApiKey ? { AI_API_KEY: storedApiKey } : {}),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -409,7 +408,7 @@ async function spawnBackend(isDev = false) {
              Java" — it means the install is damaged or the packaged runtime
              never made it in. Say which, so the fix is the right one. */
           const msg = bundledHome
-            ? `The bundled Java runtime could not be started (${javaExe}). Reinstalling Cognify should fix it.`
+            ? `The bundled Java runtime could not be started (${javaExe}). Reinstalling Causify should fix it.`
             : 'Java not found, and no bundled runtime is present. Install JDK 17+, or rebuild with: npm run fetch-jre';
           pushLog(`[ERROR] ${msg}`);
           if (!resolved) { resolved = true; reject(new Error(msg)); }

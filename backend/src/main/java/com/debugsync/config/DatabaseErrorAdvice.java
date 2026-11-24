@@ -40,7 +40,7 @@ public class DatabaseErrorAdvice {
         log.error("[Database] Store is closed; the backend must be restarted", ex);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
             "error", "DATABASE_UNAVAILABLE",
-            "message", "The local database stopped responding and Cognify needs to be restarted. "
+            "message", "The local database stopped responding and Causify needs to be restarted. "
                      + "Your files on disk are unaffected."
         ));
     }

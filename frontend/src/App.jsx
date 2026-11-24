@@ -84,12 +84,12 @@ const App = () => {
       try {
         await leaveSession(oldSessionId, store.currentUser?.id);
       } catch (err) {
-        console.warn('[Cognify] Could not release the old session:', err.message);
+        console.warn('[Causify] Could not release the old session:', err.message);
       }
       useEditorStore.getState().resetSession();
     }
 
-    console.log(`[Cognify] Moved ${placed.written} file(s) to ${placed.root}`);
+    console.log(`[Causify] Moved ${placed.written} file(s) to ${placed.root}`);
     setLegacyWorkspace(null);
     return true;
   };
@@ -132,9 +132,9 @@ const App = () => {
             if (restored) {
               store.openLocalWorkspace(restored);
               hasWorkspace = true;
-              console.log('[Cognify] Reopened local workspace:', restored.root);
+              console.log('[Causify] Reopened local workspace:', restored.root);
             } else {
-              console.warn('[Cognify] Previously opened folder is gone — clearing it.');
+              console.warn('[Causify] Previously opened folder is gone — clearing it.');
               store.closeLocalWorkspace();
             }
           } catch (err) {
@@ -142,7 +142,7 @@ const App = () => {
                drive, a network share still mounting — is still the project. It
                must keep its authority over the session copy, or a transient
                read error would hand the database the right to overwrite it. */
-            console.warn('[Cognify] Could not reopen the local workspace:', err.message);
+            console.warn('[Causify] Could not reopen the local workspace:', err.message);
             hasWorkspace = Boolean(useEditorStore.getState().workspaceRoot);
           }
         }
@@ -175,7 +175,7 @@ const App = () => {
             if (err.response?.status === 404) {
               sessionGone = true;
             } else {
-              console.warn('[Cognify] Could not reach the session host — keeping the stored session:', err.message);
+              console.warn('[Causify] Could not reach the session host — keeping the stored session:', err.message);
             }
           }
         }
@@ -211,7 +211,7 @@ const App = () => {
          * recoverable, and it stops nothing the user can still do locally. */
         if (sessionGone && strandedFiles > 0) {
           console.warn(
-            `[Cognify] Session is gone but ${strandedFiles} file(s) exist only in this app — keeping them.`
+            `[Causify] Session is gone but ${strandedFiles} file(s) exist only in this app — keeping them.`
           );
           return;
         }
@@ -228,13 +228,13 @@ const App = () => {
          * cost them the collaboration and nothing else. They can start or join
          * a new session from the same folder immediately. */
         if (sessionGone) {
-          console.warn('[Cognify] Stored session is no longer on the backend — clearing it.');
+          console.warn('[Causify] Stored session is no longer on the backend — clearing it.');
           clearSessionToken();
           resetOrigin();
           useEditorStore.getState().resetSession();
         }
       } catch (err) {
-        console.warn('[Cognify] Could not bootstrap:', err.message);
+        console.warn('[Causify] Could not bootstrap:', err.message);
       } finally {
         setBootstrapDone(true);
       }
@@ -279,7 +279,7 @@ const App = () => {
         // session id repairs those invites for anyone who looks the code up.
         publishSession(store.sessionId, url);
       }
-      console.warn('[Cognify] Tunnel address changed — the previous invite link is dead.');
+      console.warn('[Causify] Tunnel address changed — the previous invite link is dead.');
     });
 
     return unsubscribe;
@@ -289,13 +289,13 @@ const App = () => {
      checkpoints are saved when the owner decides to save one, so there is
      nothing for the app to do in the background. See captureCheckpoint. */
 
-  // ── Deep-link navigation handler (Electron cognify:// protocol) ──
+  // ── Deep-link navigation handler (Electron causify:// protocol) ──
   useEffect(() => {
     if (!window.electronAPI?.onCodeShotNavigate) return;
 
     const unsubscribe = window.electronAPI.onCodeShotNavigate((data) => {
       if (!data) return;
-      console.log('[Cognify] Deep-link navigation:', data);
+      console.log('[Causify] Deep-link navigation:', data);
 
       const store = useEditorStore.getState();
 
@@ -338,7 +338,7 @@ const App = () => {
     if (!sessionId || !currentUser) return;
 
     reconnectedRef.current = true;
-    console.log('[Cognify] Reconnecting to session:', sessionId);
+    console.log('[Causify] Reconnecting to session:', sessionId);
 
     // Reconnect WebSocket. Same handler set the create/join path uses — see
     // collabCallbacks.js for why these two must not be spelled out separately.
@@ -369,7 +369,7 @@ const App = () => {
     if (useEditorStore.getState().userRole === 'collaborator'
         && isRemoteHost()
         && !getSessionToken()) {
-      console.warn('[Cognify] Reconnected without a session token — full access needs the password again.');
+      console.warn('[Causify] Reconnected without a session token — full access needs the password again.');
       useEditorStore.getState().setReauthNeeded(true);
     }
   }, [bootstrapDone, sessionId, currentUser]);
@@ -387,12 +387,12 @@ const App = () => {
         // as before.
         if (state.workspaceRoot) {
           state.writeLocalFile(state.activePath, state.code)
-            .then(() => console.log('[Cognify] Saved to disk:', state.activePath))
-            .catch((err) => console.error('[Cognify] Disk save failed:', err));
+            .then(() => console.log('[Causify] Saved to disk:', state.activePath))
+            .catch((err) => console.error('[Causify] Disk save failed:', err));
         } else if (state.sessionId) {
           saveFile(state.sessionId, state.activePath, state.code)
-            .then(() => console.log('[Cognify] File saved:', state.activePath))
-            .catch((err) => console.error('[Cognify] Save failed:', err));
+            .then(() => console.log('[Causify] File saved:', state.activePath))
+            .catch((err) => console.error('[Causify] Save failed:', err));
         }
       }
       // Ctrl + ` (backtick) -> Toggle Terminal
@@ -452,7 +452,7 @@ const App = () => {
         {/* Left: brand + project */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', height: '100%' }}>
           <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-            <img src={causifyLogo} alt="Cognify Logo" style={{ height: '24px', width: 'auto', objectFit: 'contain' }} />
+            <img src={causifyLogo} alt="Causify Logo" style={{ height: '24px', width: 'auto', objectFit: 'contain' }} />
           </div>
           <div style={{ width: '1px', height: '18px', background: 'var(--line-strong)' }} />
           <span style={{

@@ -72,8 +72,7 @@ public class RemoteAccessGuardFilter extends OncePerRequestFilter {
         List.of("/api/dev-server", "/api/git");
 
     /** Header the client presents its session token in. */
-    public static final String TOKEN_HEADER = "X-Cognify-Session";
-    public static final String LEGACY_TOKEN_HEADER = "X-Causify-Session";
+    public static final String TOKEN_HEADER = "X-Causify-Session";
 
     private final SessionTokenStore tokenStore;
 
@@ -95,10 +94,8 @@ public class RemoteAccessGuardFilter extends OncePerRequestFilter {
 
     public static boolean isCloudDeployment() {
         return System.getenv("RENDER") != null ||
-               System.getenv("COGNIFY_CLOUD") != null ||
                System.getenv("CAUSIFY_CLOUD") != null ||
                System.getenv("PORT") != null ||
-               "true".equalsIgnoreCase(System.getProperty("cognify.cloud")) ||
                "true".equalsIgnoreCase(System.getProperty("causify.cloud"));
     }
 
@@ -159,9 +156,7 @@ public class RemoteAccessGuardFilter extends OncePerRequestFilter {
 
         // On cloud deployments (Render, etc.), public endpoints serve web clients directly
         if (!isCloudDeployment()) {
-            String presentedToken = request.getHeader(TOKEN_HEADER);
-            if (presentedToken == null) presentedToken = request.getHeader(LEGACY_TOKEN_HEADER);
-            if (remote && needsToken(path) && !tokenStore.isValid(presentedToken)) {
+            if (remote && needsToken(path) && !tokenStore.isValid(request.getHeader(TOKEN_HEADER))) {
                 log.warn("[Security] Blocked untrusted remote call to {} — no valid session token", path);
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;

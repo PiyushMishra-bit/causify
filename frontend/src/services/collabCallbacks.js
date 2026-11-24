@@ -61,12 +61,12 @@ const refreshSessionCopyFromDisk = async (sessionId) => {
     if (files.length === 0) return;
 
     await uploadProject(sessionId, files);
-    console.log(`[Cognify] Session copy brought up to date from disk (${files.length} files).`);
+    console.log(`[Causify] Session copy brought up to date from disk (${files.length} files).`);
   } catch (err) {
     /* Best effort. Failing here costs a joiner an up-to-date first copy; it
        must never stop the owner's own reconnect. */
     diskPushedFor = null; // let the next reconnect try again
-    console.warn('[Cognify] Could not refresh the session copy from disk:', err.message);
+    console.warn('[Causify] Could not refresh the session copy from disk:', err.message);
   }
 };
 
@@ -139,7 +139,7 @@ export const buildCollabCallbacks = ({ sessionId, onConnected }) => ({
       const files = await getSessionFiles(state.sessionId);
       useEditorStore.getState().mergeRemoteFiles(files);
     } catch (err) {
-      console.warn('[Cognify] Could not load the shared project:', err.message);
+      console.warn('[Causify] Could not load the shared project:', err.message);
     }
   },
 
@@ -247,7 +247,7 @@ export const buildCollabCallbacks = ({ sessionId, onConnected }) => ({
  * only thing withheld is the database's opinion about what the files contain.
  */
 export const reconnectOnConnected = (sessionId) => () => {
-  console.log('[Cognify] Reconnected to Collab');
+  console.log('[Causify] Reconnected to Collab');
   const currentState = useEditorStore.getState();
   currentState.loadSessionHistory(sessionId);
 
@@ -255,7 +255,7 @@ export const reconnectOnConnected = (sessionId) => () => {
      during bootstrap and this runs once the socket answers, so the two are
      ordered but not atomically. */
   if (useEditorStore.getState().workspaceRoot) {
-    console.log('[Cognify] Local folder is open — keeping the files on disk over the session copy.');
+    console.log('[Causify] Local folder is open — keeping the files on disk over the session copy.');
     // The traffic goes the other way instead: disk up to the session, so the
     // next person to join is handed what is actually in the folder.
     refreshSessionCopyFromDisk(sessionId);
@@ -275,6 +275,6 @@ export const reconnectOnConnected = (sessionId) => () => {
   }).catch((err) => {
     // File fetch is best-effort — we already have files from localStorage.
     // The WebSocket connected successfully, so the session IS alive.
-    console.warn('[Cognify] Could not fetch files on reconnect, using cached files:', err.message);
+    console.warn('[Causify] Could not fetch files on reconnect, using cached files:', err.message);
   });
 };

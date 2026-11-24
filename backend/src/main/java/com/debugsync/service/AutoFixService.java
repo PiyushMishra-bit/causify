@@ -462,7 +462,7 @@ public class AutoFixService {
 
         boolean instructed = request.hasInstruction();
 
-        sb.append("You are an autonomous code agent inside an IDE called Cognify.\n");
+        sb.append("You are an autonomous code agent inside an IDE called Causify.\n");
         sb.append(instructed
                 ? "The user has asked for a change. Return the MINIMAL set of line edits that make it.\n\n"
                 : "A program is failing. Return the MINIMAL set of line edits that make it run correctly.\n\n");

@@ -153,17 +153,17 @@ app.on('second-instance', (_event, argv) => {
     mainWindow.focus();
   }
 
-  // On Windows/Linux, the cognify:// or causify:// URL is passed in argv
-  const deepLinkUrl = argv.find(arg => arg.startsWith('cognify://') || arg.startsWith('causify://'));
+  // On Windows/Linux, the causify:// URL is passed in argv
+  const deepLinkUrl = argv.find(arg => arg.startsWith('causify://'));
   if (deepLinkUrl && mainWindow) {
     handleDeepLink(deepLinkUrl);
   }
 });
 
-// macOS: handle cognify:// and causify:// URLs via open-url event
+// macOS: handle causify:// URLs via open-url event
 app.on('open-url', (event, url) => {
   event.preventDefault();
-  if ((url.startsWith('cognify://') || url.startsWith('causify://')) && mainWindow) {
+  if (url.startsWith('causify://') && mainWindow) {
     handleDeepLink(url);
   }
 });
@@ -222,8 +222,7 @@ app.whenReady().then(async () => {
       .catch(() => callback({}));
   });
 
-  // Register cognify:// and causify:// custom protocols for deep links
-  app.setAsDefaultProtocolClient('cognify');
+  // Register causify:// custom protocol for deep links
   app.setAsDefaultProtocolClient('causify');
 
   // Spawn backend (skips in dev if port 8080 is already in use)
@@ -238,13 +237,13 @@ app.whenReady().then(async () => {
 
       if (err.message.includes('Java not found') || err.message.includes('ENOENT')) {
         userMessage = 'Java is not installed on this computer.';
-        detail = 'Cognify requires Java 17 or later to run.\n\n'
+        detail = 'Causify requires Java 17 or later to run.\n\n'
           + 'Download Java from:\nhttps://adoptium.net/temurin/releases/\n\n'
-          + 'After installing Java, restart Cognify.';
+          + 'After installing Java, restart Causify.';
       } else if (err.message.includes('code 1')) {
         userMessage = 'Backend failed to start (Java may be outdated).';
         detail = 'This usually means Java is installed but the version is too old.\n\n'
-          + 'Cognify requires Java 17+. Check your version:\n  java -version\n\n'
+          + 'Causify requires Java 17+. Check your version:\n  java -version\n\n'
           + 'Download the latest from:\nhttps://adoptium.net/temurin/releases/';
       }
 

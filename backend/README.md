@@ -1,4 +1,4 @@
-# Cognify (DebugSync) — Backend Documentation
+# Causify (DebugSync) — Backend Documentation
 
 A complete, beginner-friendly explanation of what every folder and every file in the backend does, which **OOP concepts** each file uses, how **snapshots get stored in the H2 database**, and how the **Causality Graph** is built purely through code.
 

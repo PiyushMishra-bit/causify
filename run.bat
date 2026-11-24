@@ -1,7 +1,7 @@
 @echo off
-title Cognify Launcher
+title Causify Launcher
 echo ========================================================
-echo               Starting Cognify ...
+echo               Starting Causify ...
 echo ========================================================
 echo.
 
@@ -23,7 +23,7 @@ if %ERRORLEVEL% equ 0 (
 ) else (
     if exist "%BACKEND_JAR%" (
         echo     Launching Spring Boot backend in background...
-        start "Cognify Backend" /min "%JRE_DIR%\bin\java.exe" -jar "%BACKEND_JAR%"
+        start "Causify Backend" /min "%JRE_DIR%\bin\java.exe" -jar "%BACKEND_JAR%"
         timeout /t 4 /nobreak >nul
     ) else (
         echo     Backend jar not found, will rely on dev launcher.
@@ -33,6 +33,6 @@ if %ERRORLEVEL% equ 0 (
 echo [2/3] Opening browser at http://localhost:5173 ...
 start http://localhost:5173
 
-echo [3/3] Starting Cognify Desktop App (Vite + Electron)...
+echo [3/3] Starting Causify Desktop App (Vite + Electron)...
 cd /d "%FRONTEND_DIR%"
 npm run electron:dev

@@ -28,7 +28,7 @@ spring:
   # which an app update deletes and a Program Files install cannot even write.
   # Defaults to ./data so `mvn spring-boot:run` behaves exactly as before.
   datasource:
-    url: jdbc:h2:file:${COGNIFY_DATA_DIR:${CAUSIFY_DATA_DIR:./data}}/debugsync;AUTO_SERVER=TRUE
+    url: jdbc:h2:file:${CAUSIFY_DATA_DIR:./data}/debugsync;AUTO_SERVER=TRUE
     driver-class-name: org.h2.Driver
     username: sa
     password:

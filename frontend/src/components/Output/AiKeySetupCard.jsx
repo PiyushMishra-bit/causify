@@ -464,7 +464,7 @@ const AiKeySetupCard = ({ forceVisible = false, context = 'diagnosis', variant =
         <div className="afx-hud-strip">
           <span className="afx-hud-col">
             <span className="afx-hud-k">Player</span>
-            <span className="afx-hud-v">COGNIFY</span>
+            <span className="afx-hud-v">CAUSIFY</span>
           </span>
           <span className="afx-hud-col">
             <span className="afx-hud-k">Coins</span>

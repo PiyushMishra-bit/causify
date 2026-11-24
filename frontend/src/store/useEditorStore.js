@@ -1,7 +1,7 @@
 /* -------------------------------------------------------
  * useEditorStore.js — Zustand Global State Store
  * 
- * Manages all shared state for the Cognify app:
+ * Manages all shared state for the Causify app:
  *   - Code content being edited
  *   - Execution output and errors
  *   - Session info and connected users
@@ -689,7 +689,7 @@ const useEditorStore = create(persist((set, get) => ({
 
   // ---- AI Provider Modal State ----
   isAiModalOpen: false,
-  aiConfigured: (typeof window !== 'undefined' && Boolean(localStorage.getItem('cognify_ai_key') || localStorage.getItem('causify_ai_key') || localStorage.getItem('cognify_ai_configured') || localStorage.getItem('causify_ai_configured'))),
+  aiConfigured: (typeof window !== 'undefined' && Boolean(localStorage.getItem('causify_ai_key') || localStorage.getItem('causify_ai_configured'))),
 
   // ---- Standard Input (stdin) State ----
   stdinInput: '',
@@ -733,7 +733,7 @@ const useEditorStore = create(persist((set, get) => ({
     clearTimeout(connectionLostTimer);
     connectionLostTimer = null;
     if (get().connectionState !== 'connected') {
-      console.log('[Cognify] Connection restored');
+      console.log('[Causify] Connection restored');
     }
     set({ connectionState: 'connected' });
   },
@@ -1159,7 +1159,7 @@ const useEditorStore = create(persist((set, get) => ({
     if (workspaceRoot && api?.saveState) {
       clearTimeout(localStateSaveTimer);
       api.saveState(workspaceRoot, { snapshots, whiteboardElements })
-        .catch((err) => console.warn('[Cognify] Could not save workspace state:', err.message));
+        .catch((err) => console.warn('[Causify] Could not save workspace state:', err.message));
     }
 
     set({
@@ -1231,7 +1231,7 @@ const useEditorStore = create(persist((set, get) => ({
       }
       return content;
     } catch (err) {
-      console.error('[Cognify] Could not read', path, err.message);
+      console.error('[Causify] Could not read', path, err.message);
       return null;
     }
   },
@@ -1254,7 +1254,7 @@ const useEditorStore = create(persist((set, get) => ({
         whiteboardElements: Array.isArray(state.whiteboardElements) ? state.whiteboardElements : [],
       });
     } catch (err) {
-      console.warn('[Cognify] Could not load this folder\'s history:', err.message);
+      console.warn('[Causify] Could not load this folder\'s history:', err.message);
     }
   },
 
@@ -1267,7 +1267,7 @@ const useEditorStore = create(persist((set, get) => ({
     clearTimeout(localStateSaveTimer);
     localStateSaveTimer = setTimeout(() => {
       api.saveState(workspaceRoot, { snapshots, whiteboardElements })
-        .catch((err) => console.warn('[Cognify] Could not save workspace state:', err.message));
+        .catch((err) => console.warn('[Causify] Could not save workspace state:', err.message));
     }, 800);
   },
 
@@ -1316,7 +1316,7 @@ const useEditorStore = create(persist((set, get) => ({
     localPersistTimers[path] = setTimeout(() => {
       delete localPersistTimers[path];
       get().writeLocalFile(path, content).catch((err) =>
-        console.error('[Cognify] Could not write a collaborator\'s change to disk:', err.message)
+        console.error('[Causify] Could not write a collaborator\'s change to disk:', err.message)
       );
     }, 1200);
   },
@@ -2916,7 +2916,7 @@ const useEditorStore = create(persist((set, get) => ({
       });
     } catch (err) {
       // Fallback: If backend is unreachable, try direct Gemini AI fix
-      const savedKey = typeof window !== 'undefined' ? (localStorage.getItem('cognify_ai_key') || localStorage.getItem('causify_ai_key')) : null;
+      const savedKey = typeof window !== 'undefined' ? localStorage.getItem('causify_ai_key') : null;
       if (savedKey) {
         try {
           const directFix = await generateGeminiFix(savedKey, {
@@ -3570,7 +3570,7 @@ const useEditorStore = create(persist((set, get) => ({
     });
   },
 }), {
-  name: 'cognify-session',
+  name: 'causify-session',
   // Persistence: the workspace (files, layout, whiteboard) AND the session
   // identity (id, user, role) both live in localStorage, so reopening the app
   // drops you back into the same session — App.jsx verifies it against the
@@ -3614,7 +3614,7 @@ const useEditorStore = create(persist((set, get) => ({
       } catch (e) {
         // Quota exceeded (very large projects) — workspace restore degrades
         // gracefully; session behavior is unaffected.
-        console.warn('[Cognify] Could not persist workspace state:', e.message);
+        console.warn('[Causify] Could not persist workspace state:', e.message);
       }
     },
     removeItem: (name) => {
